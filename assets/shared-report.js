@@ -2,7 +2,7 @@
   "use strict";
 
   const byId = function (id) { return document.getElementById(id); };
-  const token = new URLSearchParams(window.location.search).get("token");
+  const token = new URLSearchParams(window.location.hash.slice(1)).get("token");
 
   function setStatus(message, error) {
     const status = byId("share-status");
@@ -24,10 +24,10 @@
     }
 
     try {
-      const response = await fetch("/api/public/reports/" + encodeURIComponent(token), {
+      const response = await fetch("/api/public/reports", {
         method: "GET",
         credentials: "omit",
-        headers: { "Accept": "application/json" },
+        headers: { "Accept": "application/json", "X-Report-Share-Token": token },
         cache: "no-store"
       });
       const data = await response.json().catch(function () { return {}; });
