@@ -414,3 +414,87 @@ def test_password_change_invalidates_other_sessions_for_same_account(app):
     )
     assert changed.status_code == 200
     assert second_session.get("/api/session").get_json()["authenticated"] is False
+
+
+def test_published_report_share_link_reads_published_content_and_can_be_revoked(client):
+    assert register(client).status_code == 201
+    payload = {
+        "id": "public-report", "title": "Client Monthly Report", "brand": "Studio North",
+        "period": "December 2026", "summary": "Public summary", "recommendations": "Public next step",
+        "status": "published",
+        "metrics": [{"label": "Sessions", "value": "1200", "change": "+8%", "notes": "Approved metric"}],
+    }
+    assert client.post("/api/reports", json=payload, headers=headers(client)).status_code == 201
+    created = client.post(
+        "/api/reports/public-report/shares",
+        json={"label": "Client copy", "expiryDays": 30},
+        headers=headers(client),
+    )
+    assert created.status_code == 201
+    share = created.get_json()["share"]
+    token = share["token"]
+    assert token and len(token) > 30
+
+    listing = client.get("/api/reports/public-report/shares").get_json()["shares"]
+    assert len(listing) == 1
+    assert listing[0]["active"] is True
+    assert "token" not in listing[0]
+
+    public = client.get(f"/api/public/reports/{token}")
+    assert public.status_code == 200
+    report = public.get_json()["report"]
+    assert report["title"] == "Client Monthly Report"
+    assert report["metrics"][0]["label"] == "Sessions"
+    assert public.headers["Cache-Control"] == "no-store"
+    assert public.headers["X-Robots-Tag"] == "noindex, nofollow, noarchive"
+
+    revoked = client.delete(
+        f"/api/reports/public-report/shares/{share['id']}",
+        headers=headers(client),
+    )
+    assert revoked.status_code == 200
+    assert client.get(f"/api/public/reports/{token}").status_code == 404
+
+
+def test_draft_report_cannot_be_shared(client):
+    assert register(client).status_code == 201
+    assert client.post(
+        "/api/reports",
+        json={"id": "draft-only", "title": "Draft Only", "metrics": []},
+        headers=headers(client),
+    ).status_code == 201
+    response = client.post(
+        "/api/reports/draft-only/shares",
+        json={"expiryDays": 7},
+        headers=headers(client),
+    )
+    assert response.status_code == 409
+
+
+def test_share_link_expiry_is_enforced(app):
+    owner = app.test_client()
+    assert register(owner).status_code == 201
+    owner.post(
+        "/api/reports",
+        json={"id": "expiring-report", "title": "Expiry Report", "status": "published", "metrics": []},
+        headers=headers(owner),
+    )
+    created = owner.post(
+        "/api/reports/expiring-report/shares",
+        json={"expiryDays": 7},
+        headers=headers(owner),
+    )
+    token = created.get_json()["share"]["token"]
+
+    with app.app_context():
+        from flask import current_app
+        import sqlite3
+        db = sqlite3.connect(current_app.config["DATABASE"])
+        db.execute(
+            "UPDATE report_shares SET expires_at=? WHERE token_hash=?",
+            ("2000-01-01T00:00:00+00:00", __import__("hashlib").sha256(token.encode("utf-8")).hexdigest()),
+        )
+        db.commit()
+        db.close()
+
+    assert owner.get(f"/api/public/reports/{token}").status_code == 410
