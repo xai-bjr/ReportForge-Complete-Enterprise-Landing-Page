@@ -239,8 +239,15 @@ def create_app(test_config: dict | None = None) -> Flask:
             "SELECT id,label,value,change_value,notes,position FROM report_metrics WHERE report_id=? ORDER BY position,id",
             (row["id"],),
         ).fetchall()
+        client_row = None
+        if row["client_id"]:
+            client_row = get_db().execute(
+                "SELECT name FROM clients WHERE id=? AND workspace_id=?",
+                (row["client_id"], row["workspace_id"]),
+            ).fetchone()
         return {
-            "id": row["id"], "clientId": row["client_id"], "title": row["title"],
+            "id": row["id"], "clientId": row["client_id"], "client": client_row["name"] if client_row else "",
+            "title": row["title"],
             "brand": row["brand"], "period": row["period"], "preparedBy": row["prepared_by"],
             "summary": row["summary"], "recommendations": row["recommendations"],
             "status": row["status"], "createdAt": row["created_at"], "updatedAt": row["updated_at"],
@@ -275,7 +282,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             if not isinstance(metric, dict):
                 raise ValueError("Each metric must be an object.")
             metrics.append((
-                clean_text(metric.get("id") or uuid.uuid4().hex, 80, "Metric ID", required=True),
+                uuid.uuid4().hex,
                 clean_text(metric.get("label"), 100, "Metric name", required=True),
                 clean_text(metric.get("value"), 80, "Metric value", required=True),
                 clean_text(metric.get("change"), 60, "Metric change"),
