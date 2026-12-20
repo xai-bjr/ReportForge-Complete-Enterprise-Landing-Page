@@ -251,3 +251,55 @@ def test_user_can_switch_to_a_workspace_they_were_added_to(app):
     assert member.get("/api/session").get_json()["user"]["workspaceId"] == owner_workspace["id"]
     clients = member.get("/api/clients").get_json()["clients"]
     assert any(item["id"] == owner_client_id for item in clients)
+
+
+def test_workspace_backup_contains_clients_reports_and_can_restore(client):
+    assert register(client).status_code == 201
+    created_client = client.post(
+        "/api/clients",
+        json={"name": "Backup Client", "company": "Backup Group", "email": "backup@example.com", "notes": "Backup note"},
+        headers=headers(client),
+    )
+    client_id = created_client.get_json()["client"]["id"]
+    report_payload = {
+        "id": "backup-report",
+        "clientId": client_id,
+        "title": "Backup Report",
+        "brand": "ReportForge",
+        "period": "December 2026",
+        "preparedBy": "Owner",
+        "summary": "Backup summary",
+        "recommendations": "Backup next steps",
+        "metrics": [{"label": "Sessions", "value": "1000", "change": "+5%", "notes": "Backup metric"}],
+    }
+    assert client.post("/api/reports", json=report_payload, headers=headers(client)).status_code == 201
+
+    backup_response = client.get("/api/backup")
+    assert backup_response.status_code == 200
+    backup = backup_response.get_json()
+    assert len(backup["clients"]) == 1
+    assert len(backup["reports"]) == 1
+    assert backup["reports"][0]["metrics"][0]["label"] == "Sessions"
+
+    restored = client.post("/api/backup/restore", json=backup, headers=headers(client))
+    assert restored.status_code == 200
+    assert restored.get_json()["restoredClients"] == 1
+    assert restored.get_json()["restoredReports"] == 1
+    assert len(client.get("/api/clients").get_json()["clients"]) == 2
+    assert len(client.get("/api/reports").get_json()["reports"]) == 2
+
+
+def test_backup_restore_rejects_report_with_missing_client_without_partial_write(client):
+    assert register(client).status_code == 201
+    bad_backup = {
+        "clients": [],
+        "reports": [{
+            "clientId": "missing-client",
+            "title": "Invalid report",
+            "metrics": [],
+        }],
+    }
+    response = client.post("/api/backup/restore", json=bad_backup, headers=headers(client))
+    assert response.status_code == 400
+    assert client.get("/api/reports").get_json()["reports"] == []
+    assert client.get("/api/clients").get_json()["clients"] == []
