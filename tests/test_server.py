@@ -342,3 +342,52 @@ def test_security_headers_are_sent(client):
     assert response.headers["X-Content-Type-Options"] == "nosniff"
     assert "Content-Security-Policy" in response.headers
     assert response.headers["X-Frame-Options"] == "DENY"
+
+
+def test_user_can_change_password_and_login_with_new_password(client):
+    assert register(client).status_code == 201
+    changed = client.post(
+        "/api/auth/password",
+        json={"currentPassword": "correct-horse-battery", "newPassword": "a-different-secure-password"},
+        headers=headers(client),
+    )
+    assert changed.status_code == 200
+    assert client.post("/api/auth/logout", headers=headers(client)).status_code == 200
+
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "owner@example.com", "password": "a-different-secure-password"},
+        headers=headers(client),
+    )
+    assert login.status_code == 200
+
+
+def test_password_change_requires_current_password(client):
+    assert register(client).status_code == 201
+    response = client.post(
+        "/api/auth/password",
+        json={"currentPassword": "wrong-password", "newPassword": "a-different-secure-password"},
+        headers=headers(client),
+    )
+    assert response.status_code == 400
+    assert "incorrect" in response.get_json()["error"].lower()
+
+
+def test_editor_can_archive_client_and_admin_can_delete_client(client):
+    assert register(client).status_code == 201
+    created = client.post(
+        "/api/clients",
+        json={"name": "Temporary Client", "company": "Demo", "email": "demo@example.com"},
+        headers=headers(client),
+    )
+    client_id = created.get_json()["client"]["id"]
+    archived = client.put(
+        f"/api/clients/{client_id}",
+        json={"name": "Temporary Client", "company": "Demo", "email": "demo@example.com", "isActive": False},
+        headers=headers(client),
+    )
+    assert archived.status_code == 200
+    assert archived.get_json()["client"]["isActive"] is False
+    deleted = client.delete(f"/api/clients/{client_id}", headers=headers(client))
+    assert deleted.status_code == 200
+    assert client.get(f"/api/clients/{client_id}").status_code == 404
