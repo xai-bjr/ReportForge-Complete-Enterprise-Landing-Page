@@ -657,6 +657,67 @@
       }
     });
 
+    byId("workspace-switcher").addEventListener("change", async function () {
+      const workspaceId = byId("workspace-switcher").value;
+      if (!workspaceId || workspaceId === currentUser.workspaceId) return;
+      if (dirty && !await persist()) {
+        renderWorkspaces();
+        return;
+      }
+      try {
+        await apiRequest("/api/workspaces/activate", "POST", { workspaceId: workspaceId });
+        await refreshSessionAndWorkspace();
+      } catch (error) {
+        setStatus("Could not switch workspace: " + error.message, "error");
+        renderWorkspaces();
+      }
+    });
+
+    byId("team-form").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const email = byId("team-email").value.trim();
+      if (!email) return;
+      byId("team-add").disabled = true;
+      byId("team-message").textContent = "Adding workspace member…";
+      try {
+        await apiRequest("/api/workspace/members", "POST", {
+          email: email,
+          role: byId("team-role").value
+        });
+        byId("team-form").reset();
+        await refreshMembers();
+        byId("team-message").textContent = "Member added. They can now switch to this workspace after signing in.";
+        setStatus("Workspace member added", "success");
+      } catch (error) {
+        byId("team-message").textContent = error.message;
+        setStatus("Could not add member: " + error.message, "error");
+      } finally {
+        byId("team-add").disabled = false;
+      }
+    });
+
+    byId("team-list").addEventListener("click", async function (event) {
+      const row = event.target.closest("[data-member-row]");
+      if (!row) return;
+      const memberId = row.getAttribute("data-member-row");
+      try {
+        if (event.target.closest("[data-update-member]")) {
+          const role = row.querySelector("[data-member-role]").value;
+          await apiRequest("/api/workspace/members/" + encodeURIComponent(memberId), "PATCH", { role: role });
+          await refreshMembers();
+          setStatus("Member role updated", "success");
+        } else if (event.target.closest("[data-remove-member]")) {
+          if (!root.confirm("Remove this user from the current workspace? Their account and other workspace memberships will remain.")) return;
+          await apiRequest("/api/workspace/members/" + encodeURIComponent(memberId), "DELETE");
+          await refreshMembers();
+          setStatus("Member removed from workspace", "success");
+        }
+      } catch (error) {
+        setStatus("Team update failed: " + error.message, "error");
+      }
+    });
+
+
     byId("client-list").addEventListener("click", function (event) {
       const button = event.target.closest("[data-use-client]");
       if (!button) return;
