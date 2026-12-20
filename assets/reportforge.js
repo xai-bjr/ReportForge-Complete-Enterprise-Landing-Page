@@ -310,6 +310,7 @@
     function refreshPreview() {
       dirty = true;
       renderPreview();
+      dirty = true;
       setStatus("Unsaved changes", "warning");
     }
 
@@ -331,6 +332,7 @@
       report.metrics.push(metric || { id: makeId(), label: "", value: "", change: "", notes: "" });
       renderMetrics();
       renderPreview();
+      dirty = true;
       setStatus("Unsaved changes", "warning");
     }
 
@@ -395,6 +397,7 @@
       if (reports.length > MAX_REPORTS) reports = reports.slice(0, MAX_REPORTS);
       renderForm();
       renderPreview();
+      dirty = true;
       setStatus("New report created · save to keep it in this browser", "info");
     });
 
@@ -445,6 +448,7 @@
       if (reports.length > MAX_REPORTS) reports = reports.slice(0, MAX_REPORTS);
       renderForm();
       renderPreview();
+      dirty = true;
       setStatus("Loaded a clearly labelled sample report · save to keep it", "info");
     });
 
@@ -524,6 +528,7 @@
       getActive().metrics = [];
       renderMetrics();
       renderPreview();
+      dirty = true;
       setStatus("Metrics cleared · save to keep the change", "warning");
     });
 
