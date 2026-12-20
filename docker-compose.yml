@@ -1,0 +1,24 @@
+services:
+  reportforge:
+    build: .
+    image: reportforge:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      REPORTFORGE_ENV: production
+      REPORTFORGE_SECRET_KEY: \${REPORTFORGE_SECRET_KEY:?Set REPORTFORGE_SECRET_KEY in your environment}
+      REPORTFORGE_DATABASE: /data/reportforge.sqlite3
+    volumes:
+      - reportforge-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    init: true
+
+volumes:
+  reportforge-data:
