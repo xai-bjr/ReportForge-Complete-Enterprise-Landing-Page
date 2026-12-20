@@ -341,6 +341,8 @@
       });
     }
 
+    byId("editor").addEventListener("submit", function (event) { event.preventDefault(); });
+
     byId("editor").addEventListener("input", function (event) {
       const target = event.target;
       const field = target.getAttribute("data-field");
@@ -425,7 +427,7 @@
         period: "November 2026",
         preparedBy: "ReportForge sample workspace",
         summary: "Illustrative sample data only. Replace these values with verified client data before using the report.",
-        recommendations: "1. Review channel-level conversion quality.\\n2. Compare paid and organic traffic against the agreed target.\\n3. Confirm the next reporting period's measurement plan.",
+        recommendations: "1. Review channel-level conversion quality.\n2. Compare paid and organic traffic against the agreed target.\n3. Confirm the next reporting period's measurement plan.",
         metrics: [
           { label: "Website sessions", value: "24,860", change: "+12%", notes: "Illustrative sample value" },
           { label: "Conversion rate", value: "3.8%", change: "+0.4 pp", notes: "Illustrative sample value" },
