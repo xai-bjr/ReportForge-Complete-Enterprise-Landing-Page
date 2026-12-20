@@ -96,6 +96,7 @@
     const metrics = Array.isArray(input.metrics) ? input.metrics.slice(0, MAX_METRICS) : [];
     return {
       id: typeof input.id === "string" && input.id ? input.id.slice(0, 100) : makeId(),
+      clientId: typeof input.clientId === "string" ? input.clientId.slice(0, 100) : "",
       title: String(input.title || "Monthly Performance Report").slice(0, 120),
       client: String(input.client || "").slice(0, 120),
       brand: String(input.brand || "Your Agency").slice(0, 120),
@@ -103,6 +104,7 @@
       preparedBy: String(input.preparedBy || "").slice(0, 120),
       summary: String(input.summary || "").slice(0, 4000),
       recommendations: String(input.recommendations || "").slice(0, 4000),
+      status: input.status === "published" ? "published" : "draft",
       metrics: metrics.map(function (metric) {
         return {
           id: typeof metric.id === "string" && metric.id ? metric.id.slice(0, 100) : makeId(),
@@ -121,6 +123,7 @@
       id: makeId(),
       title: "Monthly Performance Report",
       client: "",
+      clientId: "",
       brand: "Your Agency",
       period: new Date().toLocaleDateString(undefined, { month: "long", year: "numeric" }),
       preparedBy: "",
@@ -139,7 +142,7 @@
 
   function buildInsight(metrics) {
     const usable = (metrics || []).filter(function (metric) {
-      return metric.label && metric.change.trim() !== "";
+      return metric.label && String(metric.change || "").trim() !== "";
     });
     if (!usable.length) return "Add comparison values in the Change column to draft a short performance note. Review the result before sharing it.";
     const positive = [];
@@ -196,10 +199,71 @@
     let reports = [];
     let active = null;
     let storageAvailable = true;
+    let apiAvailable = false;
+    let apiMode = false;
+    let csrfToken = "";
+    let currentUser = null;
+    let clients = [];
+    let savedReportIds = new Set();
+    let dirty = false;
 
     function setStatus(message, kind) {
       status.textContent = message;
       status.className = "status" + (kind ? " status--" + kind : "");
+    }
+
+    function showAuth(message) {
+      byId("auth-gate").classList.remove("hidden");
+      byId("workspace-content").classList.add("hidden");
+      byId("workspace-user").classList.add("hidden");
+      byId("sign-out").classList.add("hidden");
+      byId("auth-message").textContent = message || "";
+    }
+
+    function showWorkspace() {
+      byId("auth-gate").classList.add("hidden");
+      byId("workspace-content").classList.remove("hidden");
+      byId("workspace-user").classList.remove("hidden");
+      byId("sign-out").classList.toggle("hidden", !apiMode);
+      byId("workspace-user").textContent = apiMode
+        ? currentUser.fullName + " · " + currentUser.role + " · " + currentUser.workspaceName
+        : "Browser-local mode";
+      byId("clients-panel").classList.toggle("hidden", !apiMode);
+    }
+
+    function updateAuthForm() {
+      const registerMode = byId("auth-mode").value === "register";
+      byId("auth-name-fields").classList.toggle("hidden", !registerMode);
+      byId("auth-workspace-fields").classList.toggle("hidden", !registerMode);
+      byId("auth-title").textContent = registerMode ? "Create your workspace" : "Sign in to your workspace";
+      byId("auth-intro").textContent = registerMode
+        ? "Create an account and an isolated workspace. The first account owner receives the administrator role."
+        : "Sign in to access your saved reports, clients, team roles, and workspace audit history.";
+      byId("auth-submit").textContent = registerMode ? "Create workspace" : "Sign in";
+      byId("auth-password").setAttribute("autocomplete", registerMode ? "new-password" : "current-password");
+      byId("auth-password").setAttribute("minlength", registerMode ? "12" : "1");
+    }
+
+    async function apiRequest(path, method, body) {
+      const options = {
+        method: method || "GET",
+        credentials: "same-origin",
+        headers: { "Accept": "application/json" }
+      };
+      if (body !== undefined) {
+        options.headers["Content-Type"] = "application/json";
+        options.body = JSON.stringify(body);
+      }
+      if (options.method !== "GET") options.headers["X-CSRF-Token"] = csrfToken;
+      const response = await root.fetch(path, options);
+      const contentType = response.headers.get("content-type") || "";
+      const data = contentType.includes("application/json") ? await response.json() : {};
+      if (!response.ok) {
+        const error = new Error(data.error || "The server request failed (" + response.status + ").");
+        error.status = response.status;
+        throw error;
+      }
+      return data;
     }
 
     function getActive() {
@@ -218,7 +282,7 @@
         const activeId = root.localStorage.getItem(STORAGE_KEY + ".active");
         active = reports.find(function (report) { return report.id === activeId; }) || reports[0] || createReport();
         if (!reports.length) reports = [active];
-      } catch (error) {
+      } catch (_error) {
         storageAvailable = false;
         active = createReport();
         reports = [active];
@@ -226,22 +290,57 @@
       }
     }
 
-    function persist() {
+    function updateReportList() {
+      const index = reports.findIndex(function (report) { return report.id === active.id; });
+      if (index >= 0) reports[index] = active;
+      else reports.unshift(active);
+      if (reports.length > MAX_REPORTS) reports = reports.slice(0, MAX_REPORTS);
+    }
+
+    async function persist() {
       try {
         active.updatedAt = new Date().toISOString();
-        const index = reports.findIndex(function (report) { return report.id === active.id; });
-        if (index >= 0) reports[index] = active;
-        else reports.unshift(active);
-        if (reports.length > MAX_REPORTS) reports = reports.slice(0, MAX_REPORTS);
+        updateReportList();
+        if (apiMode) {
+          const payload = {
+            id: active.id,
+            clientId: active.clientId || "",
+            title: active.title,
+            brand: active.brand,
+            period: active.period,
+            preparedBy: active.preparedBy,
+            summary: active.summary,
+            recommendations: active.recommendations,
+            status: active.status || "draft",
+            metrics: active.metrics
+          };
+          const isSaved = savedReportIds.has(active.id);
+          const result = await apiRequest(isSaved ? "/api/reports/" + encodeURIComponent(active.id) : "/api/reports", isSaved ? "PUT" : "POST", payload);
+          active = normaliseReport(result.report);
+          savedReportIds.add(active.id);
+          updateReportList();
+          dirty = false;
+          setStatus("Saved securely to " + currentUser.workspaceName, "success");
+          renderForm();
+          renderPreview();
+          return true;
+        }
         root.localStorage.setItem(STORAGE_KEY, JSON.stringify(reports));
         root.localStorage.setItem(STORAGE_KEY + ".active", active.id);
         storageAvailable = true;
         dirty = false;
         setStatus("Saved in this browser · " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), "success");
         renderSavedReports();
+        return true;
       } catch (error) {
-        storageAvailable = false;
-        setStatus("Could not save locally. Export a JSON backup before leaving this page.", "error");
+        if (error.status === 401 && apiMode) {
+          setStatus("Your session expired. Sign in again to continue.", "error");
+          currentUser = null;
+          showAuth("Your session expired. Please sign in again.");
+        } else {
+          setStatus("Could not save: " + error.message, "error");
+        }
+        return false;
       }
     }
 
@@ -306,11 +405,9 @@
       byId("preview-generated-at").textContent = "Prepared " + new Date().toLocaleDateString();
     }
 
-    let dirty = false;
     function refreshPreview() {
       dirty = true;
       renderPreview();
-      dirty = true;
       setStatus("Unsaved changes", "warning");
     }
 
@@ -347,6 +444,174 @@
       });
     }
 
+    function renderClients() {
+      const list = byId("client-list");
+      if (!clients.length) {
+        list.innerHTML = '<p class="hint">No client records yet. Add a client above, then attach it to a report.</p>';
+        return;
+      }
+      list.innerHTML = clients.map(function (client) {
+        return '<div class="client-item"><div><strong>' + escapeHtml(client.name) + '</strong><small>' + escapeHtml(client.company || client.email || "Client record") + '</small></div><button class="btn" type="button" data-use-client="' + escapeHtml(client.id) + '">Use</button></div>';
+      }).join("");
+    }
+
+    async function loadRemoteWorkspace() {
+      const [reportData, clientData] = await Promise.all([
+        apiRequest("/api/reports", "GET"),
+        apiRequest("/api/clients", "GET")
+      ]);
+      reports = reportData.reports.map(normaliseReport);
+      savedReportIds = new Set(reports.map(function (report) { return report.id; }));
+      clients = clientData.clients || [];
+      active = reports[0] || createReport();
+      dirty = false;
+      renderClients();
+      renderForm();
+      renderPreview();
+      setStatus("Connected to " + currentUser.workspaceName + " · " + reports.length + " report(s)", "success");
+    }
+
+    function setReadOnly() {
+      const readOnly = apiMode && currentUser && currentUser.role === "viewer";
+      ["new-report", "save-report", "duplicate-report", "delete-report", "add-metric", "import-csv", "clear-metrics", "create-client"]
+        .forEach(function (id) { byId(id).disabled = Boolean(readOnly); });
+      byId("client-name").disabled = Boolean(readOnly);
+      byId("client-company").disabled = Boolean(readOnly);
+      byId("client-email").disabled = Boolean(readOnly);
+      byId("client-form").classList.toggle("hidden", Boolean(readOnly));
+      byId("editor-panel").querySelectorAll("input, textarea").forEach(function (input) {
+        input.disabled = Boolean(readOnly);
+      });
+      byId("editor-panel").querySelectorAll("[data-remove-metric]").forEach(function (button) {
+        button.disabled = Boolean(readOnly);
+      });
+    }
+
+    async function refreshSessionAndWorkspace() {
+      const result = await root.fetch("/api/session", { credentials: "same-origin", headers: { "Accept": "application/json" } });
+      if (!result.ok || !(result.headers.get("content-type") || "").includes("application/json")) throw new Error("Workspace session is unavailable.");
+      const data = await result.json();
+      csrfToken = data.csrfToken || "";
+      if (!data.authenticated) {
+        apiMode = true;
+        currentUser = null;
+        showAuth("");
+        return false;
+      }
+      apiMode = true;
+      currentUser = data.user;
+      showWorkspace();
+      await loadRemoteWorkspace();
+      setReadOnly();
+      return true;
+    }
+
+    async function initialiseWorkspace() {
+      try {
+        const response = await root.fetch("/api/session", { credentials: "same-origin", headers: { "Accept": "application/json" } });
+        if (!response.ok || !(response.headers.get("content-type") || "").includes("application/json")) throw new Error("No ReportForge backend detected.");
+        apiAvailable = true;
+        const data = await response.json();
+        csrfToken = data.csrfToken || "";
+        if (!data.authenticated) {
+          apiMode = true;
+          showAuth("");
+          setStatus("Sign in to your ReportForge workspace", "info");
+          return;
+        }
+        apiMode = true;
+        currentUser = data.user;
+        showWorkspace();
+        await loadRemoteWorkspace();
+        setReadOnly();
+      } catch (_error) {
+        apiAvailable = false;
+        apiMode = false;
+        currentUser = null;
+        byId("auth-gate").classList.add("hidden");
+        showWorkspace();
+        byId("clients-panel").classList.add("hidden");
+        renderForm();
+        renderPreview();
+        setStatus("Browser-local mode · server workspace not configured here", "warning");
+      }
+    }
+
+    byId("auth-mode").addEventListener("change", updateAuthForm);
+    updateAuthForm();
+
+    byId("auth-form").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const registerMode = byId("auth-mode").value === "register";
+      const message = byId("auth-message");
+      const payload = {
+        email: byId("auth-email").value.trim(),
+        password: byId("auth-password").value
+      };
+      if (registerMode) {
+        payload.fullName = byId("auth-full-name").value.trim();
+        payload.workspaceName = byId("auth-workspace-name").value.trim();
+      }
+      byId("auth-submit").disabled = true;
+      message.textContent = registerMode ? "Creating your workspace…" : "Signing in…";
+      try {
+        await apiRequest(registerMode ? "/api/auth/register" : "/api/auth/login", "POST", payload);
+        await refreshSessionAndWorkspace();
+        message.textContent = "";
+      } catch (error) {
+        message.textContent = error.message;
+      } finally {
+        byId("auth-submit").disabled = false;
+      }
+    });
+
+    byId("sign-out").addEventListener("click", async function () {
+      try {
+        await apiRequest("/api/auth/logout", "POST", {});
+        currentUser = null;
+        csrfToken = "";
+        reports = [];
+        active = createReport();
+        savedReportIds.clear();
+        await refreshSessionAndWorkspace();
+        setStatus("You have signed out", "info");
+      } catch (error) {
+        setStatus("Could not sign out: " + error.message, "error");
+      }
+    });
+
+    byId("client-form").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const name = byId("client-name").value.trim();
+      if (!name) return;
+      try {
+        const result = await apiRequest("/api/clients", "POST", {
+          name: name,
+          company: byId("client-company").value.trim(),
+          email: byId("client-email").value.trim(),
+          notes: ""
+        });
+        clients.push(result.client);
+        renderClients();
+        byId("client-form").reset();
+        setStatus("Client added to workspace", "success");
+      } catch (error) {
+        setStatus("Could not add client: " + error.message, "error");
+      }
+    });
+
+    byId("client-list").addEventListener("click", function (event) {
+      const button = event.target.closest("[data-use-client]");
+      if (!button) return;
+      const client = clients.find(function (item) { return item.id === button.getAttribute("data-use-client"); });
+      if (!client) return;
+      active.clientId = client.id;
+      active.client = client.name;
+      byId("field-client").value = client.name;
+      refreshPreview();
+      setStatus("Client attached to report · save to confirm", "warning");
+    });
+
     byId("editor").addEventListener("submit", function (event) { event.preventDefault(); });
 
     byId("editor").addEventListener("input", function (event) {
@@ -359,6 +624,7 @@
         };
         if (map[field]) {
           getActive()[map[field]] = target.value;
+          if (field === "client") getActive().clientId = "";
           refreshPreview();
         }
         return;
@@ -384,7 +650,6 @@
     });
 
     byId("add-metric").addEventListener("click", function () { addMetric(); });
-
     byId("save-report").addEventListener("click", persist);
 
     byId("new-report").addEventListener("click", function () {
@@ -398,33 +663,50 @@
       renderForm();
       renderPreview();
       dirty = true;
-      setStatus("New report created · save to keep it in this browser", "info");
+      setStatus("New report created · save to keep it", "info");
     });
 
     byId("duplicate-report").addEventListener("click", function () {
-      const clone = normaliseReport(Object.assign({}, getActive(), { id: makeId(), title: getActive().title + " (copy)" }));
+      const clone = normaliseReport(Object.assign({}, getActive(), {
+        id: makeId(), title: getActive().title + " (copy)", status: "draft"
+      }));
       reports.unshift(clone);
       active = clone;
       renderForm();
       renderPreview();
+      dirty = true;
       persist();
     });
 
-    byId("delete-report").addEventListener("click", function () {
-      if (!root.confirm("Delete this saved report from this browser? This cannot be undone unless you exported a backup.")) return;
-      reports = reports.filter(function (report) { return report.id !== getActive().id; });
-      active = reports[0] || createReport();
-      if (!reports.length) reports = [active];
-      persist();
-      renderForm();
-      renderPreview();
+    byId("delete-report").addEventListener("click", async function () {
+      if (!root.confirm("Delete this saved report? This cannot be undone unless you exported a backup.")) return;
+      const deletingId = getActive().id;
+      try {
+        if (apiMode && savedReportIds.has(deletingId)) {
+          await apiRequest("/api/reports/" + encodeURIComponent(deletingId), "DELETE");
+          savedReportIds.delete(deletingId);
+        }
+        reports = reports.filter(function (report) { return report.id !== deletingId; });
+        active = reports[0] || createReport();
+        if (!reports.length) reports = [active];
+        if (!apiMode) await persist();
+        else setStatus("Report deleted from workspace", "success");
+        renderForm();
+        renderPreview();
+      } catch (error) {
+        setStatus("Could not delete report: " + error.message, "error");
+      }
     });
 
-    reportSelect.addEventListener("change", function () {
+    reportSelect.addEventListener("change", async function () {
       const nextId = reportSelect.value;
-      const current = reports.findIndex(function (report) { return report.id === active.id; });
-      if (current >= 0) reports[current] = active;
-      persist();
+      if (active && dirty) {
+        const saved = await persist();
+        if (!saved) {
+          renderSavedReports();
+          return;
+        }
+      }
       loadReport(nextId);
     });
 
@@ -485,11 +767,7 @@
     });
 
     byId("export-backup").addEventListener("click", function () {
-      if (active) {
-        const index = reports.findIndex(function (report) { return report.id === active.id; });
-        if (index >= 0) reports[index] = active;
-        else reports.unshift(active);
-      }
+      updateReportList();
       const payload = JSON.stringify({ schemaVersion: 1, exportedAt: new Date().toISOString(), reports: reports }, null, 2);
       downloadText("reportforge-backup-" + new Date().toISOString().slice(0, 10) + ".json", payload, "application/json;charset=utf-8");
       setStatus("JSON backup exported", "success");
@@ -504,17 +782,26 @@
         if (!Array.isArray(incoming) || !incoming.length) throw new Error("Backup must contain a non-empty reports array.");
         if (incoming.length > MAX_REPORTS) throw new Error("Backup contains more than " + MAX_REPORTS + " reports.");
         const imported = incoming.map(normaliseReport);
-        const usedIds = new Set(reports.map(function (report) { return report.id; }));
-        imported.forEach(function (report) {
-          if (usedIds.has(report.id)) report.id = makeId();
-          usedIds.add(report.id);
-        });
-        const currentIndex = reports.findIndex(function (report) { return report.id === getActive().id; });
-        if (currentIndex >= 0) reports[currentIndex] = active;
-        if (!root.confirm("Import " + imported.length + " report(s)? They will be added to your existing local reports.")) return;
-        reports = imported.concat(reports).slice(0, MAX_REPORTS);
-        active = imported[0];
-        persist();
+        if (!root.confirm("Import " + imported.length + " report(s)? They will be added to this workspace.")) return;
+        if (apiMode) {
+          for (const report of imported) {
+            report.id = makeId();
+            active = report;
+            reports.unshift(report);
+            if (!await persist()) throw new Error("One or more reports could not be imported.");
+          }
+          active = reports.find(function (report) { return report.id === imported[0].id; }) || imported[0];
+        } else {
+          const usedIds = new Set(reports.map(function (report) { return report.id; }));
+          imported.forEach(function (report) {
+            if (usedIds.has(report.id)) report.id = makeId();
+            usedIds.add(report.id);
+          });
+          reports = imported.concat(reports).slice(0, MAX_REPORTS);
+          active = imported[0];
+          dirty = true;
+          await persist();
+        }
         renderForm();
         renderPreview();
         setStatus("Imported " + imported.length + " report(s)", "success");
@@ -525,9 +812,9 @@
       }
     });
 
-    byId("print-report").addEventListener("click", function () {
+    byId("print-report").addEventListener("click", async function () {
       renderPreview();
-      persist();
+      if (dirty && !await persist()) return;
       root.print();
     });
 
@@ -540,15 +827,17 @@
       setStatus("Metrics cleared · save to keep the change", "warning");
     });
 
-    loadStorage();
-    renderForm();
-    renderPreview();
     root.addEventListener("beforeunload", function (event) {
       if (!dirty) return;
       event.preventDefault();
       event.returnValue = "";
     });
-    if (storageAvailable) setStatus("Local workspace ready · save drafts in this browser", "info");
+
+    loadStorage();
+    renderForm();
+    renderPreview();
+    showWorkspace();
+    initialiseWorkspace();
   }
 
   const publicApi = {
