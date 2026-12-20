@@ -206,6 +206,7 @@
     let clients = [];
     let workspaces = [];
     let members = [];
+    let auditEvents = [];
     let savedReportIds = new Set();
     let dirty = false;
 
@@ -221,13 +222,14 @@
       byId("workspace-switcher").classList.add("hidden");
       byId("sign-out").classList.add("hidden");
       byId("team-panel").classList.add("hidden");
+      byId("audit-panel").classList.add("hidden");
       byId("auth-message").textContent = message || "";
     }
 
     function showWorkspace() {
       byId("auth-gate").classList.add("hidden");
       byId("workspace-content").classList.remove("hidden");
-      ["new-report", "save-report", "print-report"].forEach(function (id) { byId(id).classList.remove("hidden"); });
+      ["new-report", "save-report", "print-report", "publish-report"].forEach(function (id) { byId(id).classList.remove("hidden"); });
       byId("workspace-user").classList.remove("hidden");
       byId("sign-out").classList.toggle("hidden", !apiMode);
       byId("workspace-user").textContent = apiMode
@@ -235,6 +237,7 @@
         : "Browser-local mode";
       byId("workspace-switcher").classList.toggle("hidden", !apiMode || workspaces.length < 2);
       byId("team-panel").classList.toggle("hidden", !apiMode || currentUser.role !== "admin");
+      byId("audit-panel").classList.toggle("hidden", !apiMode || !["admin", "editor"].includes(currentUser.role));
       byId("clients-panel").classList.toggle("hidden", !apiMode);
     }
 
@@ -353,8 +356,8 @@
 
     function renderSavedReports() {
       reportSelect.innerHTML = reports.map(function (report) {
-        const label = (report.client ? report.client + " — " : "") + report.title;
-        return '<option value="' + escapeHtml(report.id) + '">' + escapeHtml(label.slice(0, 100)) + "</option>";
+        const label = (report.client ? report.client + " — " : "") + report.title + (report.status === "published" ? " · Published" : "");
+        return '<option value="' + escapeHtml(report.id) + '">' + escapeHtml(label.slice(0, 120)) + "</option>";
       }).join("");
       reportSelect.value = active.id;
     }
@@ -409,6 +412,8 @@
       byId("preview-table-body").innerHTML = report.metrics.length ? report.metrics.map(function (metric) {
         return "<tr><td>" + escapeHtml(metric.label) + "</td><td>" + escapeHtml(metric.value) + "</td><td>" + escapeHtml(metric.change || "—") + "</td><td>" + escapeHtml(metric.notes || "—") + "</td></tr>";
       }).join("") : '<tr><td colspan="4" class="empty-preview">No metrics have been added yet.</td></tr>';
+      byId("preview-status").textContent = report.status === "published" ? "PUBLISHED" : "DRAFT";
+      byId("publish-report").textContent = report.status === "published" ? "Move to draft" : "Mark published";
       byId("preview-generated-at").textContent = "Prepared " + new Date().toLocaleDateString();
     }
 
@@ -501,6 +506,25 @@
       renderMembers();
     }
 
+    function renderAudit() {
+      const list = byId("audit-list");
+      if (!auditEvents.length) {
+        list.innerHTML = '<p class="hint">No workspace events have been recorded yet.</p>';
+        return;
+      }
+      list.innerHTML = auditEvents.map(function (item) {
+        const when = item.createdAt ? new Date(item.createdAt).toLocaleString() : "";
+        return '<div class="audit-item"><div><strong>' + escapeHtml(item.action.replace(/\./g, " · ")) + '</strong><small>' + escapeHtml(item.actor) + " · " + escapeHtml(item.entityType) + (item.entityId ? " · " + escapeHtml(item.entityId.slice(0, 12)) : "") + '</small></div><span class="audit-time">' + escapeHtml(when) + '</span></div>';
+      }).join("");
+    }
+
+    async function refreshAudit() {
+      if (!apiMode || !["admin", "editor"].includes(currentUser.role)) return;
+      const result = await apiRequest("/api/audit", "GET");
+      auditEvents = result.events || [];
+      renderAudit();
+    }
+
     async function loadRemoteWorkspace() {
       const [reportData, clientData, workspaceData] = await Promise.all([
         apiRequest("/api/reports", "GET"),
@@ -521,6 +545,12 @@
         members = [];
         renderMembers();
       }
+      if (["admin", "editor"].includes(currentUser.role)) {
+        await refreshAudit();
+      } else {
+        auditEvents = [];
+        renderAudit();
+      }
       showWorkspace();
       renderForm();
       renderPreview();
@@ -530,7 +560,7 @@
 
     function setReadOnly() {
       const readOnly = apiMode && currentUser && currentUser.role === "viewer";
-      ["new-report", "save-report", "duplicate-report", "delete-report", "add-metric", "import-csv", "clear-metrics", "create-client"]
+      ["new-report", "save-report", "publish-report", "duplicate-report", "delete-report", "add-metric", "import-csv", "clear-metrics", "create-client"]
         .forEach(function (id) { byId(id).disabled = Boolean(readOnly); });
       byId("client-name").disabled = Boolean(readOnly);
       byId("client-company").disabled = Boolean(readOnly);
@@ -769,6 +799,22 @@
 
     byId("add-metric").addEventListener("click", function () { addMetric(); });
     byId("save-report").addEventListener("click", persist);
+
+    byId("publish-report").addEventListener("click", async function () {
+      active.status = active.status === "published" ? "draft" : "published";
+      dirty = true;
+      const saved = await persist();
+      if (saved) setStatus(active.status === "published" ? "Report marked as published in this workspace" : "Report returned to draft", "success");
+    });
+
+    byId("refresh-audit").addEventListener("click", async function () {
+      try {
+        await refreshAudit();
+        setStatus("Audit history refreshed", "success");
+      } catch (error) {
+        setStatus("Could not refresh audit history: " + error.message, "error");
+      }
+    });
 
     byId("new-report").addEventListener("click", function () {
       if (active && reports.some(function (report) { return report.id === active.id; })) {
