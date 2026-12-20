@@ -440,7 +440,7 @@ def test_published_report_share_link_reads_published_content_and_can_be_revoked(
     assert listing[0]["active"] is True
     assert "token" not in listing[0]
 
-    public = client.get(f"/api/public/reports/{token}")
+    public = client.get("/api/public/reports", headers={"X-Report-Share-Token": token})
     assert public.status_code == 200
     report = public.get_json()["report"]
     assert report["title"] == "Client Monthly Report"
@@ -497,7 +497,7 @@ def test_share_link_expiry_is_enforced(app):
         db.commit()
         db.close()
 
-    assert owner.get(f"/api/public/reports/{token}").status_code == 410
+    assert owner.get("/api/public/reports", headers={"X-Report-Share-Token": token}).status_code == 410
 
 
 def test_unpublishing_report_revokes_existing_client_links(client):
