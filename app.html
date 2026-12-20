@@ -52,6 +52,9 @@
     .client-item .btn{padding:6px 8px;font-size:10px}
     .preview-state{display:inline-block;margin-left:7px;padding:3px 6px;border-radius:5px;background:#edf4f2;color:#28766b;font-size:8px;letter-spacing:.07em;font-weight:800;vertical-align:middle}
 
+  
+    .share-link-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:12px 0}.share-link-row input{width:100%;min-width:0;border:1px solid #294341;background:#071514;color:var(--text);border-radius:8px;padding:10px;font-size:11px}.share-list{display:grid;gap:8px;margin-top:12px}.share-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;border:1px solid var(--line);background:#091817;border-radius:9px;padding:10px}.share-item strong{display:block;font-size:11px}.share-item small{display:block;color:var(--muted);font-size:9px;margin-top:3px}.share-actions{display:flex;gap:6px;align-items:center}
+
   </style>
   <script src="assets/reportforge.js" defer></script>
 </head>
@@ -78,6 +81,7 @@
         <button id="new-report" class="btn ghost hidden" type="button">+ New report</button>
         <button id="save-report" class="btn primary hidden" type="button">Save draft</button>
         <button id="publish-report" class="btn hidden" type="button">Mark published</button>
+        <button id="share-report-open" class="btn hidden" type="button">Share report</button>
         <span id="workspace-user" class="status workspace-user hidden"></span>
         <select id="workspace-switcher" class="status hidden" aria-label="Switch workspace"></select>
         <button id="change-password-open" class="btn ghost hidden" type="button">Password</button>
@@ -216,6 +220,25 @@
         </div>
       </section>
 
+
+
+      <section id="share-panel" class="panel client-panel hidden">
+        <div class="panel-head"><h2>Client report links</h2><button id="share-panel-close" class="btn" type="button">Close</button></div>
+        <div class="panel-body">
+          <form id="share-form" class="client-form">
+            <input id="share-label" maxlength="120" placeholder="Link label (e.g. Client review)" aria-label="Share label">
+            <select id="share-expiry" aria-label="Link expiry"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select>
+            <button id="create-share" class="btn primary" type="submit">Create client link</button>
+          </form>
+          <div id="share-generated" class="hidden">
+            <p class="hint">This token is shown only once. Copy and store the link before closing this panel.</p>
+            <div class="share-link-row"><input id="share-url" readonly aria-label="New report share URL"><button id="copy-share-url" class="btn" type="button">Copy link</button></div>
+          </div>
+          <div class="section-divider"><strong>Existing links</strong><span>Revocable</span></div>
+          <div id="share-list" class="share-list"><p class="hint">Select a published report to manage its client links.</p></div>
+          <p id="share-message" class="hint" role="status" aria-live="polite"></p>
+        </div>
+      </section>
 
       <section id="audit-panel" class="panel client-panel hidden">
         <div class="panel-head"><h2>Workspace audit history</h2><button id="refresh-audit" class="btn" type="button">Refresh</button></div>
