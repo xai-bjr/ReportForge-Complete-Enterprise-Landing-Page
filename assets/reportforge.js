@@ -884,11 +884,21 @@
       setStatus("Metrics CSV exported", "success");
     });
 
-    byId("export-backup").addEventListener("click", function () {
-      updateReportList();
-      const payload = JSON.stringify({ schemaVersion: 1, exportedAt: new Date().toISOString(), reports: reports }, null, 2);
-      downloadText("reportforge-backup-" + new Date().toISOString().slice(0, 10) + ".json", payload, "application/json;charset=utf-8");
-      setStatus("JSON backup exported", "success");
+    byId("export-backup").addEventListener("click", async function () {
+      try {
+        let backup;
+        if (apiMode) {
+          backup = await apiRequest("/api/backup", "GET");
+        } else {
+          updateReportList();
+          backup = { schemaVersion: 1, exportedAt: new Date().toISOString(), reports: reports };
+        }
+        const payload = JSON.stringify(backup, null, 2);
+        downloadText("reportforge-backup-" + new Date().toISOString().slice(0, 10) + ".json", payload, "application/json;charset=utf-8");
+        setStatus("Workspace backup exported", "success");
+      } catch (error) {
+        setStatus("Could not export backup: " + error.message, "error");
+      }
     });
 
     byId("import-backup").addEventListener("click", function () { byId("backup-file").click(); });
@@ -902,13 +912,12 @@
         const imported = incoming.map(normaliseReport);
         if (!root.confirm("Import " + imported.length + " report(s)? They will be added to this workspace.")) return;
         if (apiMode) {
-          for (const report of imported) {
-            report.id = makeId();
-            active = report;
-            reports.unshift(report);
-            if (!await persist()) throw new Error("One or more reports could not be imported.");
-          }
-          active = reports.find(function (report) { return report.id === imported[0].id; }) || imported[0];
+          const result = await apiRequest("/api/backup/restore", "POST", {
+            clients: Array.isArray(parsed.clients) ? parsed.clients : [],
+            reports: imported
+          });
+          await loadRemoteWorkspace();
+          setStatus("Restored " + result.restoredClients + " client(s) and " + result.restoredReports + " report(s)", "success");
         } else {
           const usedIds = new Set(reports.map(function (report) { return report.id; }));
           imported.forEach(function (report) {
