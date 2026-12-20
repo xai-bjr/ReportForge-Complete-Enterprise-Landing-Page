@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hmac
+import hashlib
 import os
 import re
 import secrets
@@ -75,6 +76,18 @@ CREATE TABLE IF NOT EXISTS report_metrics (
     notes TEXT NOT NULL DEFAULT '',
     position INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS report_shares (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    report_id TEXT NOT NULL REFERENCES reports(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    label TEXT NOT NULL DEFAULT '',
+    expires_at TEXT,
+    revoked_at TEXT,
+    created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_report_shares_report ON report_shares(workspace_id, report_id, created_at DESC);
 CREATE TABLE IF NOT EXISTS audit_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
@@ -753,6 +766,125 @@ def create_app(test_config: dict | None = None) -> Flask:
         audit("member.removed", "user", member_id)
         db.commit()
         return jsonify(ok=True)
+
+    @app.get("/api/reports/<report_id>/shares")
+    @require_auth
+    @require_role("admin", "editor")
+    def list_report_shares(report_id: str):
+        report = get_db().execute(
+            "SELECT id FROM reports WHERE id=? AND workspace_id=?",
+            (report_id, g.workspace_id),
+        ).fetchone()
+        if not report:
+            return jsonify(error="Report not found."), 404
+        rows = get_db().execute(
+            """SELECT id,label,expires_at,revoked_at,created_at
+               FROM report_shares WHERE report_id=? AND workspace_id=?
+               ORDER BY created_at DESC""",
+            (report_id, g.workspace_id),
+        ).fetchall()
+        return jsonify(shares=[{
+            "id": row["id"], "label": row["label"], "expiresAt": row["expires_at"],
+            "revokedAt": row["revoked_at"], "createdAt": row["created_at"],
+            "active": row["revoked_at"] is None and (row["expires_at"] is None or row["expires_at"] > utc_now()),
+        } for row in rows])
+
+    @app.post("/api/reports/<report_id>/shares")
+    @require_auth
+    @require_csrf
+    @require_role("admin", "editor")
+    def create_report_share(report_id: str):
+        try:
+            data = json_body()
+            label = clean_text(data.get("label", "Client report link"), 120, "Share label")
+            expiry_days = data.get("expiryDays", 30)
+            if not isinstance(expiry_days, int) or expiry_days < 1 or expiry_days > 90:
+                raise ValueError("Share expiry must be between 1 and 90 days.")
+            db = get_db()
+            report = db.execute(
+                "SELECT id,status FROM reports WHERE id=? AND workspace_id=?",
+                (report_id, g.workspace_id),
+            ).fetchone()
+            if not report:
+                return jsonify(error="Report not found."), 404
+            if report["status"] != "published":
+                return jsonify(error="Publish the report before creating a client link."), 409
+            raw_token = secrets.token_urlsafe(32)
+            token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+            share_id = uuid.uuid4().hex
+            created_at = utc_now()
+            expires_at = (datetime.now(timezone.utc) + timedelta(days=expiry_days)).isoformat(timespec="seconds")
+            db.execute(
+                """INSERT INTO report_shares(id,workspace_id,report_id,token_hash,label,expires_at,created_by,created_at)
+                   VALUES(?,?,?,?,?,?,?,?)""",
+                (share_id, g.workspace_id, report_id, token_hash, label, expires_at, g.user["id"], created_at),
+            )
+            audit("report.share_created", "report_share", share_id)
+            db.commit()
+            return jsonify(share={
+                "id": share_id, "token": raw_token, "label": label,
+                "expiresAt": expires_at, "createdAt": created_at,
+            }), 201
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+
+    @app.delete("/api/reports/<report_id>/shares/<share_id>")
+    @require_auth
+    @require_csrf
+    @require_role("admin", "editor")
+    def revoke_report_share(report_id: str, share_id: str):
+        db = get_db()
+        result = db.execute(
+            """UPDATE report_shares SET revoked_at=?
+               WHERE id=? AND report_id=? AND workspace_id=? AND revoked_at IS NULL""",
+            (utc_now(), share_id, report_id, g.workspace_id),
+        )
+        if result.rowcount != 1:
+            return jsonify(error="Active report link not found."), 404
+        audit("report.share_revoked", "report_share", share_id)
+        db.commit()
+        return jsonify(ok=True)
+
+    @app.get("/api/public/reports/<token>")
+    def get_public_report(token: str):
+        if not token or len(token) > 160:
+            return jsonify(error="Report link is invalid or no longer available."), 404
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        row = get_db().execute(
+            """SELECT s.id AS share_id,s.expires_at,s.revoked_at,r.*
+               FROM report_shares s JOIN reports r ON r.id=s.report_id AND r.workspace_id=s.workspace_id
+               WHERE s.token_hash=?""",
+            (token_hash,),
+        ).fetchone()
+        if not row or row["revoked_at"] is not None or row["status"] != "published":
+            return jsonify(error="Report link is invalid or no longer available."), 404
+        if row["expires_at"] and datetime.fromisoformat(row["expires_at"]) <= datetime.now(timezone.utc):
+            return jsonify(error="Report link has expired."), 410
+        metrics = get_db().execute(
+            """SELECT label,value,change_value,notes FROM report_metrics
+               WHERE report_id=? ORDER BY position,id""",
+            (row["id"],),
+        ).fetchall()
+        client_name = ""
+        if row["client_id"]:
+            client = get_db().execute(
+                "SELECT name FROM clients WHERE id=? AND workspace_id=?",
+                (row["client_id"], row["workspace_id"]),
+            ).fetchone()
+            client_name = client["name"] if client else ""
+        response = jsonify(report={
+            "title": row["title"], "client": client_name, "brand": row["brand"],
+            "period": row["period"], "preparedBy": row["prepared_by"],
+            "summary": row["summary"], "recommendations": row["recommendations"],
+            "publishedAt": row["published_at"],
+            "metrics": [{
+                "label": metric["label"], "value": metric["value"],
+                "change": metric["change_value"], "notes": metric["notes"],
+            } for metric in metrics],
+        })
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"
+        return response
 
     @app.get("/api/audit")
     @require_auth
