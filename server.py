@@ -724,6 +724,129 @@ def create_app(test_config: dict | None = None) -> Flask:
             "entityId": row["entity_id"], "createdAt": row["created_at"], "actor": row["full_name"] or "Former user",
         } for row in rows])
 
+    @app.get("/api/backup")
+    @require_auth
+    @require_role("admin")
+    def export_workspace_backup():
+        db = get_db()
+        workspace = db.execute("SELECT id,name FROM workspaces WHERE id=?", (g.workspace_id,)).fetchone()
+        clients_rows = db.execute(
+            "SELECT * FROM clients WHERE workspace_id=? ORDER BY created_at",
+            (g.workspace_id,),
+        ).fetchall()
+        reports_rows = db.execute(
+            "SELECT * FROM reports WHERE workspace_id=? ORDER BY created_at",
+            (g.workspace_id,),
+        ).fetchall()
+        audit_rows = db.execute(
+            "SELECT action,entity_type,entity_id,created_at FROM audit_events WHERE workspace_id=? ORDER BY id DESC LIMIT 500",
+            (g.workspace_id,),
+        ).fetchall()
+        return jsonify({
+            "schemaVersion": 1,
+            "exportedAt": utc_now(),
+            "workspace": {"id": workspace["id"], "name": workspace["name"]},
+            "clients": [serialise_client(row) for row in clients_rows],
+            "reports": [serialise_report(row) for row in reports_rows],
+            "auditEvents": [dict(row) for row in audit_rows],
+        })
+
+    @app.post("/api/backup/restore")
+    @require_auth
+    @require_csrf
+    @require_role("admin")
+    def restore_workspace_backup():
+        db = get_db()
+        try:
+            data = json_body()
+            raw_clients = data.get("clients", [])
+            raw_reports = data.get("reports", [])
+            if not isinstance(raw_clients, list) or len(raw_clients) > 500:
+                raise ValueError("Backup must contain no more than 500 clients.")
+            if not isinstance(raw_reports, list) or len(raw_reports) > 500:
+                raise ValueError("Backup must contain no more than 500 reports.")
+            prepared_clients = []
+            for item in raw_clients:
+                if not isinstance(item, dict):
+                    raise ValueError("Each backup client must be an object.")
+                prepared_clients.append({
+                    "old_id": clean_text(item.get("id"), 100, "Client ID"),
+                    "name": clean_text(item.get("name"), 120, "Client name", required=True),
+                    "company": clean_text(item.get("company"), 120, "Company"),
+                    "email": clean_text(item.get("email"), 254, "Client email"),
+                    "notes": clean_text(item.get("notes"), 2000, "Client notes"),
+                    "active": 1 if item.get("isActive", True) else 0,
+                })
+            prepared_reports = []
+            for item in raw_reports:
+                if not isinstance(item, dict):
+                    raise ValueError("Each backup report must be an object.")
+                metrics = item.get("metrics", [])
+                if not isinstance(metrics, list) or len(metrics) > 500:
+                    raise ValueError("Each report may contain up to 500 metrics.")
+                prepared_metrics = []
+                for metric in metrics:
+                    if not isinstance(metric, dict):
+                        raise ValueError("Each metric must be an object.")
+                    prepared_metrics.append((
+                        clean_text(metric.get("label"), 100, "Metric name", required=True),
+                        clean_text(metric.get("value"), 80, "Metric value", required=True),
+                        clean_text(metric.get("change"), 60, "Metric change"),
+                        clean_text(metric.get("notes"), 500, "Metric notes"),
+                    ))
+                status = clean_text(item.get("status", "draft"), 12, "Report status")
+                if status not in {"draft", "published"}:
+                    raise ValueError("Report status must be draft or published.")
+                prepared_reports.append({
+                    "old_client_id": clean_text(item.get("clientId"), 100, "Client ID"),
+                    "title": clean_text(item.get("title"), 120, "Report title", required=True),
+                    "brand": clean_text(item.get("brand"), 120, "Brand"),
+                    "period": clean_text(item.get("period"), 80, "Reporting period"),
+                    "prepared_by": clean_text(item.get("preparedBy"), 120, "Prepared by"),
+                    "summary": clean_text(item.get("summary"), 4000, "Summary"),
+                    "recommendations": clean_text(item.get("recommendations"), 4000, "Recommendations"),
+                    "status": status,
+                    "metrics": prepared_metrics,
+                })
+            client_map = {}
+            now = utc_now()
+            db.execute("BEGIN IMMEDIATE")
+            for client in prepared_clients:
+                new_id = uuid.uuid4().hex
+                if client["old_id"]:
+                    client_map[client["old_id"]] = new_id
+                db.execute(
+                    """INSERT INTO clients(id,workspace_id,name,company,email,notes,is_active,created_at,updated_at)
+                       VALUES(?,?,?,?,?,?,?,?,?)""",
+                    (new_id, g.workspace_id, client["name"], client["company"], client["email"],
+                     client["notes"], client["active"], now, now),
+                )
+            for report in prepared_reports:
+                report_id = uuid.uuid4().hex
+                client_id = client_map.get(report["old_client_id"])
+                if report["old_client_id"] and not client_id:
+                    raise ValueError("A report refers to a client that is not included in the backup.")
+                published_at = now if report["status"] == "published" else None
+                db.execute(
+                    """INSERT INTO reports(id,workspace_id,client_id,title,brand,period,prepared_by,summary,recommendations,status,created_by,created_at,updated_at,published_at)
+                       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    (report_id, g.workspace_id, client_id, report["title"], report["brand"], report["period"],
+                     report["prepared_by"], report["summary"], report["recommendations"], report["status"],
+                     g.user["id"], now, now, published_at),
+                )
+                db.executemany(
+                    """INSERT INTO report_metrics(id,report_id,label,value,change_value,notes,position)
+                       VALUES(?,?,?,?,?,?,?)""",
+                    [(uuid.uuid4().hex, report_id, metric[0], metric[1], metric[2], metric[3], index)
+                     for index, metric in enumerate(report["metrics"])],
+                )
+            audit("workspace.backup_restored", "workspace", g.workspace_id)
+            db.commit()
+            return jsonify(ok=True, restoredClients=len(prepared_clients), restoredReports=len(prepared_reports)), 200
+        except ValueError as exc:
+            db.rollback()
+            return jsonify(error=str(exc)), 400
+
     return app
 
 
