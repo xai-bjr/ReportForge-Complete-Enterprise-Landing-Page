@@ -453,7 +453,7 @@ def test_published_report_share_link_reads_published_content_and_can_be_revoked(
         headers=headers(client),
     )
     assert revoked.status_code == 200
-    assert client.get(f"/api/public/reports/{token}").status_code == 404
+    assert client.get("/api/public/reports", headers={"X-Report-Share-Token": token}).status_code == 404
 
 
 def test_draft_report_cannot_be_shared(client):
