@@ -161,7 +161,7 @@
 
   function csvCell(value) {
     const text = String(value == null ? "" : value);
-    const safeText = /^[\\t\\r ]*[=+\\-@]/.test(text) ? "'" + text : text;
+    const safeText = /^[\t\r ]*[=+\-@]/.test(text) ? "'" + text : text;
     return '"' + safeText.replace(/"/g, '""') + '"';
   }
 
