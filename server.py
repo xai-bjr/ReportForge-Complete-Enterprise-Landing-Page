@@ -468,6 +468,33 @@ def create_app(test_config: dict | None = None) -> Flask:
         session.clear()
         return jsonify(ok=True)
 
+    @app.post("/api/auth/password")
+    @require_auth
+    @require_csrf
+    def change_password():
+        try:
+            data = json_body()
+            current_password = data.get("currentPassword")
+            new_password = data.get("newPassword")
+            if not isinstance(current_password, str) or not isinstance(new_password, str):
+                raise ValueError("Current and new passwords are required.")
+            if len(new_password) < 12 or len(new_password) > 200:
+                raise ValueError("New password must be between 12 and 200 characters.")
+            user = get_db().execute("SELECT password_hash FROM users WHERE id=?", (g.user["id"],)).fetchone()
+            if not user or not check_password_hash(user["password_hash"], current_password):
+                return jsonify(error="Current password is incorrect."), 400
+            if check_password_hash(user["password_hash"], new_password):
+                raise ValueError("Choose a new password different from your current password.")
+            get_db().execute(
+                "UPDATE users SET password_hash=? WHERE id=?",
+                (generate_password_hash(new_password), g.user["id"]),
+            )
+            audit("auth.password_changed", "user", g.user["id"])
+            get_db().commit()
+            return jsonify(ok=True)
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+
     @app.get("/api/workspaces")
     @require_auth
     def list_workspaces():
