@@ -755,7 +755,9 @@
         company: byId("client-company").value.trim(),
         email: byId("client-email").value.trim(),
         notes: byId("client-notes").value.trim(),
-        isActive: true
+        isActive: editingClientId
+          ? Boolean((clients.find(function (item) { return item.id === editingClientId; }) || {}).isActive)
+          : true
       };
       try {
         if (editingClientId) {
