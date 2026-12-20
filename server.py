@@ -311,7 +311,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             ))
         now = utc_now()
         db.execute("BEGIN IMMEDIATE")
-        existing = db.execute("SELECT id,created_at,published_at FROM reports WHERE id=? AND workspace_id=?", (report_id, g.workspace_id)).fetchone()
+        existing = db.execute("SELECT id,created_at,published_at,status FROM reports WHERE id=? AND workspace_id=?", (report_id, g.workspace_id)).fetchone()
         if create and existing:
             raise ValueError("A report with this identifier already exists.")
         if not create and not existing:
@@ -330,6 +330,12 @@ def create_app(test_config: dict | None = None) -> Flask:
                    WHERE id=? AND workspace_id=?""",
                 (client_id or None, title, brand, period, prepared_by, summary, recommendations, status, now, published_at, report_id, g.workspace_id),
             )
+            if existing["status"] == "published" and status == "draft":
+                db.execute(
+                    "UPDATE report_shares SET revoked_at=? WHERE report_id=? AND workspace_id=? AND revoked_at IS NULL",
+                    (now, report_id, g.workspace_id),
+                )
+                audit("report.shares_revoked_on_draft", "report", report_id)
             audit("report.updated", "report", report_id)
         db.execute("DELETE FROM report_metrics WHERE report_id=?", (report_id,))
         db.executemany(
