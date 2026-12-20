@@ -7,7 +7,7 @@ services:
       - "127.0.0.1:8000:8000"
     environment:
       REPORTFORGE_ENV: production
-      REPORTFORGE_SECRET_KEY: \${REPORTFORGE_SECRET_KEY:?Set REPORTFORGE_SECRET_KEY in your environment}
+      REPORTFORGE_SECRET_KEY: ${REPORTFORGE_SECRET_KEY:?Set REPORTFORGE_SECRET_KEY in your environment}
       REPORTFORGE_DATABASE: /data/reportforge.sqlite3
     volumes:
       - reportforge-data:/data
