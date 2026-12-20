@@ -1,6 +1,6 @@
 # ReportForge — Workspace Reporting Platform
 
-ReportForge is an independent reporting product project by **TechValorPK**. The repository contains a browser report editor plus an optional Flask workspace backend. The backend adds persistent accounts, workspace-level data isolation, client records, report storage, role permissions, and audit history.
+ReportForge is an independent reporting product project by **TechValorPK**. The repository contains a browser report editor, client-facing read-only report page, and a Flask workspace backend. The backend adds persistent accounts, workspace-level data isolation, client records, report storage, role permissions, and audit history.
 
 ## Implemented capabilities
 
@@ -13,14 +13,17 @@ ReportForge is an independent reporting product project by **TechValorPK**. The 
 - Draft a deterministic performance note from entered change values. This is not an AI integration and does not infer business causation.
 - Print a report or use the browser's **Save as PDF** destination.
 - Export and import JSON report backups.
+- Administrator workspace backup/restore for client records, reports, and report metrics. Restore is additive and checks client references before committing.
 
 ### Workspace backend
 - Email/password registration and sign-in with Werkzeug password hashing.
 - Isolated workspace data for each account/workspace.
-- Workspace roles: administrator, editor, and viewer.
-- Client records and report storage with metric persistence and client association.
+- Workspace roles: administrator, editor, and viewer, with account password changes and session invalidation after credential updates.
+- Client records with create, edit, archive/restore, and administrator-only permanent deletion; reports keep their history if a client record is deleted.
+- Report storage with metric persistence, client association, draft/published status, and PDF output.
 - Workspace member listing, adding already-registered users, role changes, and removal.
-- Workspace audit history for account, client, report, and member actions.
+- Workspace audit history for account, client, report, member, and share-link actions.
+- Expiring, revocable, read-only client report links. Only published reports can be shared; share tokens are random, stored as SHA-256 hashes, and not returned again in the share list.
 - CSRF token checks for state-changing requests.
 - Login throttling: five failed attempts per email/IP in a 15-minute window.
 - Eight-hour session lifetime, HTTP-only and SameSite cookies; Secure cookies are enforced in production.
@@ -120,8 +123,8 @@ CSV fields may be quoted; commas, line breaks, and escaped quotation marks in qu
 This is a more complete development build, not a production-certified commercial SaaS. It does not currently include:
 - Direct Google Analytics, Google Ads, Meta Ads, TikTok, YouTube, or Looker Studio API integrations.
 - OAuth connection flows, automated data collection, provider token rotation, or scheduled imports.
-- Email invitations, password-reset email, email delivery, client notifications, or scheduled report sending.
-- A hosted client portal, public report links, multi-factor authentication, SSO, billing, subscription management, or usage metering.
+- Email invitations, email-based password reset, external email delivery, client notifications, or scheduled report sending.
+- A full client portal with a branded client login, multi-factor authentication, SSO, billing, subscription management, or usage metering. Share links are available, but they are read-only bearer links rather than a portal account.
 - AI model integration, predictive analytics, or automated business recommendations.
 - Automated server database backups, restore UI, or off-site backup verification.
 - PostgreSQL support or high-availability deployment.
