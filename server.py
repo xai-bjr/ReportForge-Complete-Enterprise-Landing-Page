@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS users (
     email TEXT NOT NULL UNIQUE COLLATE NOCASE,
     full_name TEXT NOT NULL,
     password_hash TEXT NOT NULL,
+    auth_version INTEGER NOT NULL DEFAULT 1,
     is_active INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL,
     last_login_at TEXT
@@ -155,6 +156,9 @@ def create_app(test_config: dict | None = None) -> Flask:
     with app.app_context():
         db = get_db()
         db.executescript(SCHEMA)
+        user_columns = {row["name"] for row in db.execute("PRAGMA table_info(users)").fetchall()}
+        if "auth_version" not in user_columns:
+            db.execute("ALTER TABLE users ADD COLUMN auth_version INTEGER NOT NULL DEFAULT 1")
         db.commit()
         db.close()
 
@@ -196,7 +200,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                 return jsonify(error="Sign in is required."), 401
             db = get_db()
             row = db.execute(
-                """SELECT u.id,u.email,u.full_name,u.is_active,m.role,w.id AS workspace_id,w.name AS workspace_name
+                """SELECT u.id,u.email,u.full_name,u.is_active,u.auth_version,m.role,w.id AS workspace_id,w.name AS workspace_name
                    FROM users u
                    JOIN workspace_members m ON m.user_id=u.id
                    JOIN workspaces w ON w.id=m.workspace_id
@@ -206,6 +210,9 @@ def create_app(test_config: dict | None = None) -> Flask:
             if not row or not row["is_active"]:
                 session.clear()
                 return jsonify(error="This account is inactive or no longer has workspace access."), 401
+            if session.get("auth_version") != row["auth_version"]:
+                session.clear()
+                return jsonify(error="Your session has expired because your account credentials changed. Sign in again."), 401
             g.user = dict(row)
             g.workspace_id = row["workspace_id"]
             return func(*args, **kwargs)
@@ -368,12 +375,12 @@ def create_app(test_config: dict | None = None) -> Flask:
         if not user_id or not workspace_id:
             return jsonify(authenticated=False, csrfToken=token)
         row = get_db().execute(
-            """SELECT u.id,u.email,u.full_name,m.role,w.id AS workspace_id,w.name AS workspace_name
+            """SELECT u.id,u.email,u.full_name,u.auth_version,m.role,w.id AS workspace_id,w.name AS workspace_name
                FROM users u JOIN workspace_members m ON m.user_id=u.id JOIN workspaces w ON w.id=m.workspace_id
                WHERE u.id=? AND w.id=? AND u.is_active=1""",
             (user_id, workspace_id),
         ).fetchone()
-        if not row:
+        if not row or session.get("auth_version") != row["auth_version"]:
             session.clear()
             return jsonify(authenticated=False, csrfToken=csrf_token())
         return jsonify(authenticated=True, csrfToken=token, user={
@@ -408,6 +415,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             session.clear()
             session.permanent = True
             session["user_id"], session["workspace_id"] = user_id, workspace_id
+            session["auth_version"] = 1
             token = csrf_token()
             g.workspace_id, g.user = workspace_id, {"id": user_id}
             audit("workspace.created", "workspace", workspace_id)
@@ -451,6 +459,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             session.clear()
             session.permanent = True
             session["user_id"], session["workspace_id"] = user["id"], membership["workspace_id"]
+            session["auth_version"] = user["auth_version"]
             token = csrf_token()
             db.execute("UPDATE users SET last_login_at=? WHERE id=?", (utc_now(), user["id"]))
             db.execute("DELETE FROM login_attempts WHERE email=? AND remote_addr=?", (email, remote))
@@ -486,9 +495,11 @@ def create_app(test_config: dict | None = None) -> Flask:
             if check_password_hash(user["password_hash"], new_password):
                 raise ValueError("Choose a new password different from your current password.")
             get_db().execute(
-                "UPDATE users SET password_hash=? WHERE id=?",
+                "UPDATE users SET password_hash=?,auth_version=auth_version+1 WHERE id=?",
                 (generate_password_hash(new_password), g.user["id"]),
             )
+            new_version = get_db().execute("SELECT auth_version FROM users WHERE id=?", (g.user["id"],)).fetchone()["auth_version"]
+            session["auth_version"] = new_version
             audit("auth.password_changed", "user", g.user["id"])
             get_db().commit()
             return jsonify(ok=True)
