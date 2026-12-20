@@ -218,3 +218,21 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+
+# ReportForge server data and secrets
+.env
+.env.*
+!.env.example
+instance/
+data/
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+.pytest_cache/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
