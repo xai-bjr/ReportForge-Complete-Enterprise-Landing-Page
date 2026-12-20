@@ -240,7 +240,8 @@ def test_user_can_switch_to_a_workspace_they_were_added_to(app):
     assert added.status_code == 201
 
     available = member.get("/api/workspaces").get_json()["workspaces"]
-    owner_workspace = next(workspace for workspace in available if workspace["name"] == "Studio Workspace")
+    owner_workspace_id = owner.get("/api/session").get_json()["user"]["workspaceId"]
+    owner_workspace = next(workspace for workspace in available if workspace["id"] == owner_workspace_id)
     switched = member.post(
         "/api/workspaces/activate",
         json={"workspaceId": owner_workspace["id"]},
