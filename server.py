@@ -525,6 +525,17 @@ def create_app(test_config: dict | None = None) -> Flask:
         except ValueError as exc:
             return jsonify(error=str(exc)), 400
 
+    @app.get("/api/clients/<client_id>")
+    @require_auth
+    def get_client(client_id: str):
+        row = get_db().execute(
+            "SELECT * FROM clients WHERE id=? AND workspace_id=?",
+            (client_id, g.workspace_id),
+        ).fetchone()
+        if not row:
+            return jsonify(error="Client not found."), 404
+        return jsonify(client=serialise_client(row))
+
     @app.put("/api/clients/<client_id>")
     @require_auth
     @require_csrf
