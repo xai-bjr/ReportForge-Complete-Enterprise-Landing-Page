@@ -1,55 +1,106 @@
-# ReportForge Studio
+# ReportForge — Workspace Reporting Platform
 
-A browser-based, local-first reporting MVP by **TechValorPK**. This repository contains a working client-side report editor and its project landing page.
+ReportForge is an independent reporting product project by **TechValorPK**. The repository contains a browser report editor plus an optional Flask workspace backend. The backend adds persistent accounts, workspace-level data isolation, client records, report storage, role permissions, and audit history.
 
-## What is implemented
+## Implemented capabilities
 
-- Create, edit, duplicate, select, and delete report drafts.
-- Add and edit report metadata: title, client, brand, reporting period, and author.
+### Report workspace
+- Create, edit, duplicate, select, and delete reports.
+- Add report metadata: client, brand, reporting period, author, summary, and recommendations.
 - Add KPI rows with metric name, value, comparison/change, and notes.
-- Import metrics from CSV and export the current metrics as CSV.
+- Import metrics from CSV and export metric data as CSV.
 - Build a live report preview with KPI cards, numeric bars, a metric table, summary, and recommendations.
-- Draft a basic performance note from the positive/negative direction of entered change values. This is deterministic text logic, not AI, and it does not infer causation.
-- Save report drafts in the current browser's local storage.
-- Export and import JSON backups of report collections.
+- Draft a deterministic performance note from entered change values. This is not an AI integration and does not infer business causation.
 - Print a report or use the browser's **Save as PDF** destination.
-- Responsive layout for desktop and mobile.
+- Export and import JSON report backups.
 
-## What is not implemented
+### Workspace backend
+- Email/password registration and sign-in with Werkzeug password hashing.
+- Isolated workspace data for each account/workspace.
+- Workspace roles: administrator, editor, and viewer.
+- Client records and report storage with metric persistence and client association.
+- Workspace member listing, adding already-registered users, role changes, and removal.
+- Workspace audit history for account, client, report, and member actions.
+- CSRF token checks for state-changing requests.
+- Login throttling: five failed attempts per email/IP in a 15-minute window.
+- Eight-hour session lifetime, HTTP-only and SameSite cookies; Secure cookies are enforced in production.
+- Request-size limits, SQLite foreign keys, parameterised queries, and security response headers.
+- Non-root container image and persistent Docker Compose volume.
 
-ReportForge is an early-stage browser MVP, not a finished commercial or hosted reporting platform. It does not currently include:
+### Browser/local mode
+When opened from GitHub Pages, the editor detects that no backend is present and falls back to browser-local drafts. Local mode does not provide multi-user access or server-side storage.
 
-- Direct Google Analytics, Google Ads, Meta Ads, TikTok, YouTube, or Looker Studio API integrations.
-- OAuth, API credential management, automatic data collection, or scheduled imports.
-- A backend, server-side database, user accounts, cloud sync, team permissions, or client portal.
-- Email delivery, client notifications, read receipts, or automatic scheduled report sending.
-- AI model integration, automated business recommendations, or predictive analytics.
-- Native Windows/macOS/Linux desktop installers.
+## Run the backend locally
 
-The marketing page intentionally avoids invented customers, testimonials, benchmarks, pricing, downloads, and integration claims. Potential integrations are labelled as not connected.
-
-## Run locally
-
-You can open app.html directly in a modern browser. For a consistent local origin and browser storage behaviour, run a local static server from the repository root:
+Requires Python 3.10+.
 
 ### Windows PowerShell
 
 ~~~powershell
-py -m http.server 8000
+py -3 -m venv .venv
+.\\.venv\\Scripts\\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+$env:REPORTFORGE_ENV = "development"
+$env:REPORTFORGE_DATABASE = "$PWD\\instance\\reportforge.sqlite3"
+$env:REPORTFORGE_SECRET_KEY = (py -c "import secrets; print(secrets.token_urlsafe(48))")
+py server.py
 ~~~
 
 ### Linux / macOS
 
 ~~~bash
-python3 -m http.server 8000
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+export REPORTFORGE_ENV=development
+export REPORTFORGE_DATABASE="$PWD/instance/reportforge.sqlite3"
+export REPORTFORGE_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+python server.py
 ~~~
 
-Then open:
+Open the landing page at http://127.0.0.1:8000/ and the report workspace at http://127.0.0.1:8000/app.html. The health endpoint is http://127.0.0.1:8000/health.
 
-- Landing page: http://127.0.0.1:8000/
-- Report builder: http://127.0.0.1:8000/app.html
+The first user who registers creates a workspace and receives the administrator role. Workspace self-registration is currently enabled. Do not expose an unreviewed deployment publicly while unrestricted registration is enabled.
 
-No package installation or frontend build step is required. The editor JavaScript is in assets/reportforge.js.
+## Docker deployment
+
+The Compose configuration binds to 127.0.0.1:8000, persists the SQLite database in a named volume, runs the container as a non-root user, uses a read-only root filesystem, drops Linux capabilities, and enables no-new-privileges.
+
+### Windows PowerShell
+
+~~~powershell
+$env:REPORTFORGE_SECRET_KEY = (py -c "import secrets; print(secrets.token_urlsafe(48))")
+docker compose up --build -d
+docker compose ps
+docker compose logs -f reportforge
+~~~
+
+### Linux / macOS
+
+~~~bash
+export REPORTFORGE_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
+docker compose up --build -d
+docker compose ps
+docker compose logs -f reportforge
+~~~
+
+Production mode requires a persistent secret of at least 32 characters and sets secure session cookies. Place the service behind a properly configured HTTPS reverse proxy. The container is not a substitute for host hardening, TLS configuration, firewall rules, off-site backups, monitoring, or an operational incident process.
+
+## Workspace roles
+
+| Capability | Administrator | Editor | Viewer |
+|---|:---:|:---:|:---:|
+| View clients and reports | Yes | Yes | Yes |
+| Create and edit clients | Yes | Yes | No |
+| Delete clients | Yes | No | No |
+| Create and edit reports | Yes | Yes | No |
+| Delete reports | Yes | Yes | No |
+| View audit history | Yes | Yes | No |
+| Manage workspace members | Yes | No | No |
+
+An administrator can add users who have already registered for ReportForge. Invitation emails and an invitation-acceptance workflow are not implemented yet.
 
 ## CSV format
 
@@ -62,40 +113,54 @@ Conversion rate,3.8%,+0.4 pp,Form submissions divided by sessions
 Qualified leads,412,-3%,CRM export
 ~~~
 
-CSV fields may be quoted; commas, line breaks, and escaped quotation marks in quoted fields are supported. The import limit is 2 MB and each report can hold up to 500 metrics.
+CSV fields may be quoted; commas, line breaks, and escaped quotation marks in quoted fields are supported. The browser importer limits files to 2 MB; each report can hold up to 500 metrics.
 
-## Draft storage, backups, and privacy
+## Important limitations — not implemented
 
-- Drafts are stored in localStorage in the browser profile currently in use.
-- Data does not synchronise between devices or browsers.
-- Browser local storage is not an encrypted client-data vault.
-- Use synthetic or non-sensitive data. Do not place regulated, confidential, or sensitive client information in this prototype.
-- Export JSON backups regularly. Clearing browser storage or using a different browser profile can remove access to local drafts.
-- Anyone who can use the same unlocked browser profile may be able to access its saved drafts.
+This is a more complete development build, not a production-certified commercial SaaS. It does not currently include:
+- Direct Google Analytics, Google Ads, Meta Ads, TikTok, YouTube, or Looker Studio API integrations.
+- OAuth connection flows, automated data collection, provider token rotation, or scheduled imports.
+- Email invitations, password-reset email, email delivery, client notifications, or scheduled report sending.
+- A hosted client portal, public report links, multi-factor authentication, SSO, billing, subscription management, or usage metering.
+- AI model integration, predictive analytics, or automated business recommendations.
+- Automated server database backups, restore UI, or off-site backup verification.
+- PostgreSQL support or high-availability deployment.
+- Native Windows/macOS/Linux desktop installers.
 
-## Print and PDF
+## Security and data handling
 
-Choose **Print / PDF** in the editor. The browser's print dialog opens; choose **Save as PDF** to create a PDF. Print layout depends on the browser and its print settings. Review pagination and output before sharing.
+- Passwords are stored as hashes, not plaintext.
+- Mutating API routes require a CSRF token.
+- Workspace and report access is checked server-side.
+- Login attempts are throttled after repeated failures.
+- The production container runs as a non-root user and persists application data separately from the image.
+- SQLite is currently the only supported database. It is suitable for local evaluation and a controlled small pilot, not a high-write, multi-region enterprise service.
+- Local browser mode stores drafts in browser localStorage, which is not an encrypted client-data vault.
+- The backend does not currently encrypt report content at rest beyond the storage and filesystem controls provided by the deployment host.
+- Use synthetic or non-sensitive data until a security/privacy review, restore drill, and production operating policy are complete.
 
 ## Tests
 
-The repository uses Node.js built-in test runner; there are no third-party test dependencies.
+The repository uses Node's built-in test runner and pytest.
 
 ~~~bash
 node --check assets/reportforge.js
 node --test
+pytest -q
+docker build -t reportforge:local .
 ~~~
 
-GitHub Actions runs these checks on pushes and pull requests.
+GitHub Actions runs JavaScript syntax checks, frontend/data tests, backend API tests, and a Docker image build on pushes and pull requests.
 
 ## Project status
 
-This is an independent development project and portfolio item maintained under TechValorPK. It is not currently offered as a paid service or commercial SaaS product. No customer deployments or production service guarantees are claimed.
+ReportForge is an independent software project maintained under TechValorPK. Its reporting editor and initial multi-tenant workspace backend are implemented, but provider integrations, automated email, billing, high availability, and production operations are not complete. No customer deployment, commercial availability, compliance certification, or service-level guarantee is claimed.
 
 ## Repository
 
 - Source: https://github.com/xai-bjr/ReportForge-Complete-Enterprise-Landing-Page
-- Live project page: https://xai-bjr.github.io/ReportForge-Complete-Enterprise-Landing-Page/
+- Live static preview: https://xai-bjr.github.io/ReportForge-Complete-Enterprise-Landing-Page/
+- Browser editor: https://xai-bjr.github.io/ReportForge-Complete-Enterprise-Landing-Page/app.html
 - GitHub profile: https://github.com/xai-bjr
 - Contact: bjr.xai@gmail.com
 
