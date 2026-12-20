@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="theme-color" content="#0b1716">
+  <title>Shared Report — ReportForge</title>
+  <style>
+    :root{font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:#18322d;background:#f3f7f5}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh}.shell{max-width:950px;margin:0 auto;padding:28px 18px 60px}.brand{display:flex;align-items:center;gap:10px;color:#173a34;font-weight:850;letter-spacing:-.03em}.brand-mark{width:34px;height:34px;display:grid;place-items:center;background:#24b9a7;color:#04211c;border-radius:9px;font-size:12px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid #d7e3df;padding-bottom:17px}.label{font-size:10px;color:#168d80;font-weight:800;letter-spacing:.14em;text-transform:uppercase}.sheet{margin-top:24px;background:#fff;border:1px solid #dce8e4;border-radius:16px;padding:32px;box-shadow:0 18px 48px #173a3410}.sheet-head{padding-bottom:22px;border-bottom:1px solid #e0e9e6}.sheet-head small{color:#168d80;font-weight:800;font-size:9px;text-transform:uppercase;letter-spacing:.12em}.sheet h1{font-size:34px;letter-spacing:-.055em;line-height:1.12;margin:8px 0}.meta{font-size:11px;color:#7a938b}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:20px 0}.kpi{border:1px solid #e0e9e6;border-radius:10px;padding:13px}.kpi small{display:block;color:#748b83;font-size:9px}.kpi strong{display:block;font-size:20px;color:#173a34;margin-top:6px;overflow-wrap:anywhere}.kpi em{font-size:9px;color:#168d80;font-style:normal}.section{margin-top:22px}.section h2{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:#315a52;border-bottom:1px solid #e2ebe8;padding-bottom:8px}.section p{white-space:pre-wrap;line-height:1.8;font-size:12px;color:#536e66}.metrics{width:100%;border-collapse:collapse;font-size:11px}.metrics th{text-align:left;background:#eff5f2;color:#6c837c;font-size:9px;text-transform:uppercase;padding:10px}.metrics td{border-bottom:1px solid #e5eeea;padding:10px;color:#405b53}.status{margin:22px 0;padding:13px 15px;background:#fff8e8;border:1px solid #e8d7a9;border-radius:10px;color:#735a22;font-size:11px;line-height:1.6}.status.error{background:#fff1f0;border-color:#f0c6c1;color:#8c352d}.footer{margin-top:18px;display:flex;justify-content:space-between;color:#91a49d;font-size:9px}
+    @media(max-width:640px){.sheet{padding:22px 16px}.sheet h1{font-size:27px}.kpis{grid-template-columns:repeat(2,1fr)}.top{align-items:flex-start;flex-direction:column}.metrics{min-width:540px}.table-wrap{overflow:auto}}
+    @media print{@page{size:A4;margin:14mm}body{background:#fff}.shell{max-width:none;padding:0}.top{border:0}.sheet{border:0;box-shadow:none;padding:0;margin:0}.status,.footer{display:none}.kpi,.section{break-inside:avoid}}
+  </style>
+  <script src="assets/shared-report.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="top">
+      <div class="brand"><span class="brand-mark">RF</span>ReportForge</div>
+      <div class="label">Private report link</div>
+    </header>
+    <div id="share-status" class="status" role="status" aria-live="polite">Loading report…</div>
+    <article id="share-sheet" class="sheet hidden" aria-live="polite">
+      <div class="sheet-head">
+        <small id="share-brand">ReportForge</small>
+        <h1 id="share-title">Report title</h1>
+        <div id="share-meta" class="meta"></div>
+      </div>
+      <div id="share-kpis" class="kpis"></div>
+      <section class="section"><h2>Executive summary</h2><p id="share-summary"></p></section>
+      <section class="section"><h2>Detailed metrics</h2><div class="table-wrap"><table class="metrics"><thead><tr><th>Metric</th><th>Value</th><th>Change</th><th>Notes</th></tr></thead><tbody id="share-metrics"></tbody></table></div></section>
+      <section class="section"><h2>Recommendations & next steps</h2><p id="share-recommendations"></p></section>
+      <div class="footer"><span>Shared with ReportForge</span><span id="share-issued"></span></div>
+    </article>
+  </main>
+</body>
+</html>
