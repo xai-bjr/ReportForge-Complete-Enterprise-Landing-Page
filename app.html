@@ -37,6 +37,11 @@
     @media(max-width:900px){.client-form{grid-template-columns:1fr 1fr}.client-list{grid-template-columns:1fr 1fr}}
     @media(max-width:560px){.auth-form,.client-form,.client-list{grid-template-columns:1fr}.auth-form .full{grid-column:auto}.auth-panel{margin:18px auto;padding:19px}}
 
+  
+    .team-form{display:grid;grid-template-columns:minmax(180px,1.4fr) minmax(120px,.7fr) auto;gap:9px;margin-bottom:14px}.team-form input,.team-form select{min-width:0;border:1px solid #294341;background:#071514;color:var(--text);border-radius:8px;padding:10px;font-size:11px}.team-list{display:grid;gap:8px}.team-row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(110px,.55fr) auto auto;gap:8px;align-items:center;border:1px solid var(--line);background:#091817;border-radius:9px;padding:10px}.team-row strong{display:block;font-size:11px}.team-row small{display:block;color:var(--muted);font-size:9px;margin-top:3px}.team-row select{background:#071514;color:var(--text);border:1px solid #294341;border-radius:7px;padding:7px;font-size:10px;min-width:0}
+    @media(max-width:900px){.team-form{grid-template-columns:1fr 1fr}.team-row{grid-template-columns:1fr 1fr}}
+    @media(max-width:560px){.team-form,.team-row{grid-template-columns:1fr}}
+
   </style>
   <script src="assets/reportforge.js" defer></script>
 </head>
@@ -63,6 +68,7 @@
         <button id="new-report" class="btn ghost hidden" type="button">+ New report</button>
         <button id="save-report" class="btn primary hidden" type="button">Save draft</button>
         <span id="workspace-user" class="status workspace-user hidden"></span>
+        <select id="workspace-switcher" class="status hidden" aria-label="Switch workspace"></select>
         <button id="sign-out" class="btn ghost hidden" type="button">Sign out</button>
         <button id="print-report" class="btn hidden" type="button">Print / PDF</button>
       </div>
@@ -169,6 +175,20 @@
           <div id="client-list" class="client-list"><p class="hint">Client records load after signing in to a server workspace.</p></div>
         </div>
       </section>
+
+      <section id="team-panel" class="panel client-panel hidden">
+        <div class="panel-head"><h2>Workspace team</h2><span>Administrator controls</span></div>
+        <div class="panel-body">
+          <form id="team-form" class="team-form">
+            <input id="team-email" type="email" maxlength="254" required placeholder="Existing ReportForge account email" aria-label="Member email">
+            <select id="team-role" aria-label="New member role"><option value="viewer">Viewer</option><option value="editor">Editor</option><option value="admin">Administrator</option></select>
+            <button id="team-add" class="btn primary" type="submit">Add member</button>
+          </form>
+          <div id="team-message" class="hint">Members must register before an administrator can add them to this workspace.</div>
+          <div id="team-list" class="team-list"></div>
+        </div>
+      </section>
+
       <div class="privacy-note"><strong>Deployment modes:</strong> On GitHub Pages, ReportForge runs in browser-local mode. When hosted with the included Flask server, it uses workspace accounts, server-side report/client storage, role permissions, and audit history. Direct analytics APIs, scheduled delivery, and external email integrations are not connected yet. Do not upload regulated or confidential client data until your own server, HTTPS, backups, and privacy controls have been reviewed.</div>
       </div>
     </main>
