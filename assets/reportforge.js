@@ -226,6 +226,8 @@
       byId("sign-out").classList.add("hidden");
       byId("team-panel").classList.add("hidden");
       byId("audit-panel").classList.add("hidden");
+      byId("share-panel").classList.add("hidden");
+      byId("share-report-open").classList.add("hidden");
       byId("auth-message").textContent = message || "";
     }
 
@@ -233,6 +235,8 @@
       byId("auth-gate").classList.add("hidden");
       byId("workspace-content").classList.remove("hidden");
       ["new-report", "save-report", "print-report", "publish-report"].forEach(function (id) { byId(id).classList.remove("hidden"); });
+      byId("share-report-open").classList.toggle("hidden", !apiMode || !["admin", "editor"].includes(currentUser.role));
+      byId("share-panel").classList.add("hidden");
       byId("workspace-user").classList.remove("hidden");
       byId("change-password-open").classList.toggle("hidden", !apiMode);
       byId("password-panel").classList.add("hidden");
@@ -948,6 +952,117 @@
         setStatus("Audit history refreshed", "success");
       } catch (error) {
         setStatus("Could not refresh audit history: " + error.message, "error");
+      }
+    });
+
+    async function refreshShares() {
+      if (!apiMode || !active || !active.id) return;
+      const result = await apiRequest("/api/reports/" + encodeURIComponent(active.id) + "/shares", "GET");
+      const list = byId("share-list");
+      const shares = result.shares || [];
+      if (!shares.length) {
+        list.innerHTML = '<p class="hint">No client links have been created for this report.</p>';
+        return;
+      }
+      list.innerHTML = shares.map(function (share) {
+        const expiry = share.expiresAt ? new Date(share.expiresAt).toLocaleString() : "No expiry";
+        return '<div class="share-item" data-share-row="' + escapeHtml(share.id) + '"><div><strong>' +
+          escapeHtml(share.label || "Client report link") + '</strong><small>' +
+          escapeHtml(share.active ? "Active · expires " + expiry : share.revokedAt ? "Revoked" : "Expired") +
+          '</small></div><div class="share-actions">' +
+          (share.active ? '<button class="btn danger ghost" type="button" data-revoke-share="' + escapeHtml(share.id) + '">Revoke</button>' : "") +
+          '</div></div>';
+      }).join("");
+    }
+
+    byId("share-report-open").addEventListener("click", async function () {
+      if (!active || !savedReportIds.has(active.id)) {
+        byId("share-message").textContent = "Save the report before managing client links.";
+      }
+      byId("share-panel").classList.remove("hidden");
+      byId("share-generated").classList.add("hidden");
+      byId("share-url").value = "";
+      byId("share-message").textContent = active.status === "published"
+        ? "Links can be created for this published report."
+        : "Publish this report before creating client links.";
+      try {
+        await refreshShares();
+      } catch (error) {
+        byId("share-message").textContent = error.message;
+      }
+    });
+
+    byId("share-panel-close").addEventListener("click", function () {
+      byId("share-panel").classList.add("hidden");
+      byId("share-generated").classList.add("hidden");
+    });
+
+    byId("share-form").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      if (!apiMode || !active || !savedReportIds.has(active.id)) {
+        byId("share-message").textContent = "Save this report to the server first.";
+        return;
+      }
+      if (dirty && !await persist()) return;
+      if (active.status !== "published") {
+        byId("share-message").textContent = "Publish this report before creating a client link.";
+        return;
+      }
+      byId("create-share").disabled = true;
+      byId("share-message").textContent = "Creating an expiring report link…";
+      try {
+        const result = await apiRequest("/api/reports/" + encodeURIComponent(active.id) + "/shares", "POST", {
+          label: byId("share-label").value.trim() || "Client report link",
+          expiryDays: Number(byId("share-expiry").value)
+        });
+        const shareUrl = new URL("shared-report.html?token=" + encodeURIComponent(result.share.token), root.location.href).href;
+        byId("share-url").value = shareUrl;
+        byId("share-generated").classList.remove("hidden");
+        byId("share-message").textContent = "Link created. The private token is not shown again after you close this panel.";
+        await refreshShares();
+        setStatus("Client report link created", "success");
+      } catch (error) {
+        byId("share-message").textContent = error.message;
+        setStatus("Could not create report link: " + error.message, "error");
+      } finally {
+        byId("create-share").disabled = false;
+      }
+    });
+
+    byId("copy-share-url").addEventListener("click", async function () {
+      const field = byId("share-url");
+      if (!field.value) return;
+      try {
+        if (root.navigator.clipboard && root.navigator.clipboard.writeText) {
+          await root.navigator.clipboard.writeText(field.value);
+        } else {
+          field.focus();
+          field.select();
+          document.execCommand("copy");
+        }
+        byId("share-message").textContent = "Share link copied.";
+      } catch (_error) {
+        field.focus();
+        field.select();
+        byId("share-message").textContent = "Copy is unavailable here. The link is selected so you can copy it manually.";
+      }
+    });
+
+    byId("share-list").addEventListener("click", async function (event) {
+      const button = event.target.closest("[data-revoke-share]");
+      if (!button || !active) return;
+      const shareId = button.getAttribute("data-revoke-share");
+      if (!root.confirm("Revoke this client link now? Anyone using it will lose access.")) return;
+      try {
+        await apiRequest(
+          "/api/reports/" + encodeURIComponent(active.id) + "/shares/" + encodeURIComponent(shareId),
+          "DELETE"
+        );
+        await refreshShares();
+        byId("share-message").textContent = "Link revoked.";
+        setStatus("Client share link revoked", "success");
+      } catch (error) {
+        byId("share-message").textContent = error.message;
       }
     });
 
