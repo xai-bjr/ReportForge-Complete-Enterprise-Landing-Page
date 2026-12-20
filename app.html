@@ -73,6 +73,7 @@
         <button id="publish-report" class="btn hidden" type="button">Mark published</button>
         <span id="workspace-user" class="status workspace-user hidden"></span>
         <select id="workspace-switcher" class="status hidden" aria-label="Switch workspace"></select>
+        <button id="change-password-open" class="btn ghost hidden" type="button">Password</button>
         <button id="sign-out" class="btn ghost hidden" type="button">Sign out</button>
         <button id="print-report" class="btn hidden" type="button">Print / PDF</button>
       </div>
@@ -92,6 +93,19 @@
           <div class="field full"><button id="auth-submit" class="btn primary" type="submit">Sign in</button><div id="auth-message" class="auth-message" role="status" aria-live="polite"></div></div>
         </form>
       </section>
+
+      <section id="password-panel" class="panel auth-panel hidden">
+        <div class="panel-head"><h2>Change your password</h2><button id="change-password-close" class="btn" type="button">Close</button></div>
+        <div class="panel-body">
+          <form id="password-form" class="auth-form">
+            <div class="field full"><label for="password-current">Current password</label><input id="password-current" type="password" autocomplete="current-password" required></div>
+            <div class="field full"><label for="password-new">New password</label><input id="password-new" type="password" minlength="12" maxlength="200" autocomplete="new-password" required placeholder="At least 12 characters"></div>
+            <div class="field full"><label for="password-confirm">Confirm new password</label><input id="password-confirm" type="password" minlength="12" maxlength="200" autocomplete="new-password" required></div>
+            <div class="field full"><button id="password-submit" class="btn primary" type="submit">Update password</button><div id="password-message" class="auth-message" role="status" aria-live="polite"></div></div>
+          </form>
+        </div>
+      </section>
+
       <div id="workspace-content" class="hidden">
       <div class="page-heading">
         <div><div class="eyebrow">Reporting workspace · Development build</div><h1>Turn your data into a clear report.</h1><p>Enter performance metrics, import a CSV, and prepare a client-ready report preview.</p></div>
@@ -174,7 +188,9 @@
             <input id="client-name" maxlength="120" required placeholder="Client name" aria-label="Client name">
             <input id="client-company" maxlength="120" placeholder="Company" aria-label="Company">
             <input id="client-email" type="email" maxlength="254" placeholder="Reporting contact email" aria-label="Client email">
+            <input id="client-notes" maxlength="2000" placeholder="Client notes (optional)" aria-label="Client notes">
             <button id="create-client" class="btn primary" type="submit">Add client</button>
+            <button id="client-cancel-edit" class="btn hidden" type="button">Cancel edit</button>
           </form>
           <div id="client-list" class="client-list"><p class="hint">Client records load after signing in to a server workspace.</p></div>
         </div>
