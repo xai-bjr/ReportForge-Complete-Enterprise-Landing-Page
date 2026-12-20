@@ -57,7 +57,7 @@
       <a href="#report-preview"><span class="nav-icon">▤</span>Live preview</a>
       <a href="#data-tools"><span class="nav-icon">⇧</span>Import & export</a>
     </nav>
-    <div class="sidebar-bottom"><span class="local-chip">Local workspace</span><p>Your drafts stay in this browser until you export them. No account or remote database is connected.</p></div>
+    <div class="sidebar-bottom"><span class="local-chip">Local workspace</span><p>GitHub Pages uses browser-local drafts. A self-hosted server enables workspace accounts, team roles, and server-side report storage.</p></div>
   </aside>
 
   <div class="main-area">
@@ -90,7 +90,7 @@
       </section>
       <div id="workspace-content" class="hidden">
       <div class="page-heading">
-        <div><div class="eyebrow">Reporting workspace · Browser MVP</div><h1>Turn your data into a clear report.</h1><p>Enter performance metrics, import a CSV, and prepare a client-ready report preview.</p></div>
+        <div><div class="eyebrow">Reporting workspace · Development build</div><h1>Turn your data into a clear report.</h1><p>Enter performance metrics, import a CSV, and prepare a client-ready report preview.</p></div>
         <button id="sample-report" class="btn" type="button">Load sample report</button>
       </div>
 
@@ -136,7 +136,7 @@
                 <button id="import-backup" class="btn" type="button">Import JSON backup</button>
                 <button id="delete-report" class="btn danger ghost" type="button">Delete report</button>
               </div>
-              <p class="hint">Drafts are stored in this browser profile only. Export JSON backups regularly, especially before clearing browser data or changing devices.</p>
+              <p class="hint">In server mode, reports are saved to your workspace database. In browser mode, drafts stay in this browser profile. Export backups regularly.</p>
               <input id="csv-file" class="hidden" type="file" accept=".csv,text/csv">
               <input id="backup-file" class="hidden" type="file" accept=".json,application/json">
             </form>
