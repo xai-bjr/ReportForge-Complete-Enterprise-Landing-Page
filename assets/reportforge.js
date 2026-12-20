@@ -565,6 +565,8 @@
       byId("client-name").disabled = Boolean(readOnly);
       byId("client-company").disabled = Boolean(readOnly);
       byId("client-email").disabled = Boolean(readOnly);
+      byId("field-client").readOnly = Boolean(apiMode);
+      byId("field-client").placeholder = apiMode ? "Select a client from the workspace list below" : "Client name";
       byId("client-form").classList.toggle("hidden", Boolean(readOnly));
       byId("editor-panel").querySelectorAll("input, textarea").forEach(function (input) {
         input.disabled = Boolean(readOnly);
@@ -654,6 +656,7 @@
 
     byId("sign-out").addEventListener("click", async function () {
       try {
+        if (dirty && !await persist()) return;
         await apiRequest("/api/auth/logout", "POST", {});
         currentUser = null;
         csrfToken = "";
@@ -816,7 +819,8 @@
       }
     });
 
-    byId("new-report").addEventListener("click", function () {
+    byId("new-report").addEventListener("click", async function () {
+      if (dirty && !await persist()) return;
       if (active && reports.some(function (report) { return report.id === active.id; })) {
         const existing = reports.findIndex(function (report) { return report.id === active.id; });
         reports[existing] = active;
@@ -830,7 +834,8 @@
       setStatus("New report created · save to keep it", "info");
     });
 
-    byId("duplicate-report").addEventListener("click", function () {
+    byId("duplicate-report").addEventListener("click", async function () {
+      if (dirty && !await persist()) return;
       const clone = normaliseReport(Object.assign({}, getActive(), {
         id: makeId(), title: getActive().title + " (copy)", status: "draft"
       }));
@@ -874,7 +879,8 @@
       loadReport(nextId);
     });
 
-    byId("sample-report").addEventListener("click", function () {
+    byId("sample-report").addEventListener("click", async function () {
+      if (dirty && !await persist()) return;
       active = normaliseReport({
         title: "Monthly Marketing Performance",
         client: "Northstar Coffee (sample)",
