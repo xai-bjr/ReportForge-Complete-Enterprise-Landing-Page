@@ -223,6 +223,7 @@
     function showWorkspace() {
       byId("auth-gate").classList.add("hidden");
       byId("workspace-content").classList.remove("hidden");
+      ["new-report", "save-report", "print-report"].forEach(function (id) { byId(id).classList.remove("hidden"); });
       byId("workspace-user").classList.remove("hidden");
       byId("sign-out").classList.toggle("hidden", !apiMode);
       byId("workspace-user").textContent = apiMode
@@ -836,7 +837,6 @@
     loadStorage();
     renderForm();
     renderPreview();
-    showWorkspace();
     initialiseWorkspace();
   }
 
