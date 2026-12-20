@@ -1015,7 +1015,7 @@
           label: byId("share-label").value.trim() || "Client report link",
           expiryDays: Number(byId("share-expiry").value)
         });
-        const shareUrl = new URL("shared-report.html?token=" + encodeURIComponent(result.share.token), root.location.href).href;
+        const shareUrl = new URL("shared-report.html#token=" + encodeURIComponent(result.share.token), root.location.href).href;
         byId("share-url").value = shareUrl;
         byId("share-generated").classList.remove("hidden");
         byId("share-message").textContent = "Link created. The private token is not shown again after you close this panel.";
