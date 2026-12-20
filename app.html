@@ -32,6 +32,11 @@
     @media(max-width:1180px){.app-shell{grid-template-columns:204px minmax(0,1fr)}.content{padding:24px 22px 50px}.topbar{padding:0 22px}.workspace-grid{grid-template-columns:1fr}.preview-panel{position:static}.report-sheet{min-height:unset}}
     @media(max-width:720px){.app-shell{display:block}.sidebar{position:relative;height:auto;padding:12px 15px;border-right:0;border-bottom:1px solid var(--line);gap:10px}.brand{padding:0}.side-label,.side-nav,.sidebar-bottom{display:none}.topbar{height:auto;min-height:60px;padding:10px 15px;align-items:flex-start;gap:10px;flex-direction:column}.top-actions{width:100%}.btn{padding:8px 10px}.content{padding:22px 13px 40px}.page-heading{align-items:flex-start;flex-direction:column}.field-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.report-sheet{padding:22px 16px}.kpi-grid{grid-template-columns:repeat(2,1fr)}.report-client h2{font-size:24px}.panel-body{padding:13px}.chart-row{grid-template-columns:82px minmax(0,1fr) 54px}}
     @media print{ @page{size:A4;margin:14mm}html,body{background:#fff!important;color:#111!important}.sidebar,.topbar,.page-heading,.editor-panel,.preview-bar,.privacy-note{display:none!important}.app-shell{display:block!important}.main-area,.content,.workspace-grid,.preview-panel,.panel{display:block!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important;position:static!important;background:#fff!important;max-width:none!important}.report-sheet{display:block!important;margin:0!important;padding:0!important;min-height:0!important;background:#fff!important;color:#111!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.report-client h2{font-size:24px}.kpi-grid{grid-template-columns:repeat(4,1fr)}.kpi,.report-section,.chart-row{break-inside:avoid}.report-section{margin-top:15px}.report-footer{margin-top:18px}}
+  
+    .auth-panel{max-width:680px;margin:38px auto 20px;padding:26px}.auth-panel h1{font:800 25px Manrope;letter-spacing:-.05em;margin:8px 0}.auth-panel p{color:var(--muted);font-size:12px;line-height:1.7}.auth-form{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:18px}.auth-form .full{grid-column:1/-1}.auth-message{min-height:20px;color:#f2d18e;font-size:11px}.client-panel{margin-top:20px}.client-form{display:grid;grid-template-columns:1fr 1fr 1.3fr auto;gap:9px;margin-bottom:14px}.client-form input{min-width:0;border:1px solid #294341;background:#071514;color:var(--text);border-radius:8px;padding:10px;font-size:11px}.client-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.client-item{border:1px solid var(--line);background:#091817;border-radius:9px;padding:11px;display:flex;justify-content:space-between;align-items:center;gap:10px}.client-item strong{display:block;font-size:11px}.client-item small{display:block;font-size:9px;color:var(--muted);margin-top:3px}.workspace-user{max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    @media(max-width:900px){.client-form{grid-template-columns:1fr 1fr}.client-list{grid-template-columns:1fr 1fr}}
+    @media(max-width:560px){.auth-form,.client-form,.client-list{grid-template-columns:1fr}.auth-form .full{grid-column:auto}.auth-panel{margin:18px auto;padding:19px}}
+
   </style>
   <script src="assets/reportforge.js" defer></script>
 </head>
@@ -57,11 +62,27 @@
         <span id="save-status" class="status" role="status" aria-live="polite">Starting workspace…</span>
         <button id="new-report" class="btn ghost" type="button">+ New report</button>
         <button id="save-report" class="btn primary" type="button">Save draft</button>
+        <span id="workspace-user" class="status workspace-user hidden"></span>
+        <button id="sign-out" class="btn ghost hidden" type="button">Sign out</button>
         <button id="print-report" class="btn" type="button">Print / PDF</button>
       </div>
     </header>
 
     <main class="content">
+      <section id="auth-gate" class="panel auth-panel hidden">
+        <div class="eyebrow">ReportForge workspace</div>
+        <h1 id="auth-title">Sign in to your workspace</h1>
+        <p id="auth-intro">Create an account to save reports and client data on your own ReportForge server. Each account starts with an isolated workspace.</p>
+        <form id="auth-form" class="auth-form">
+          <div class="field full"><label for="auth-mode">Account action</label><select id="auth-mode"><option value="login">Sign in</option><option value="register">Create workspace</option></select></div>
+          <div id="auth-name-fields" class="field hidden"><label for="auth-full-name">Your name</label><input id="auth-full-name" maxlength="120" autocomplete="name" placeholder="Full name"></div>
+          <div id="auth-workspace-fields" class="field hidden"><label for="auth-workspace-name">Workspace name</label><input id="auth-workspace-name" maxlength="120" placeholder="Your agency or team"></div>
+          <div class="field"><label for="auth-email">Email</label><input id="auth-email" type="email" maxlength="254" autocomplete="username" required placeholder="you@example.com"></div>
+          <div class="field"><label for="auth-password">Password</label><input id="auth-password" type="password" minlength="12" maxlength="200" autocomplete="current-password" required placeholder="At least 12 characters"></div>
+          <div class="field full"><button id="auth-submit" class="btn primary" type="submit">Sign in</button><div id="auth-message" class="auth-message" role="status" aria-live="polite"></div></div>
+        </form>
+      </section>
+      <div id="workspace-content" class="hidden">
       <div class="page-heading">
         <div><div class="eyebrow">Reporting workspace · Browser MVP</div><h1>Turn your data into a clear report.</h1><p>Enter performance metrics, import a CSV, and prepare a client-ready report preview.</p></div>
         <button id="sample-report" class="btn" type="button">Load sample report</button>
@@ -136,7 +157,20 @@
         </section>
       </div>
 
-      <div class="privacy-note"><strong>Prototype boundary:</strong> ReportForge Studio is a browser-based local MVP. It does not connect to Google Analytics, Meta, TikTok, YouTube, email providers, or any external reporting API. It has no user accounts, cloud sync, team sharing, scheduled delivery, or server-side storage. Use synthetic or non-sensitive data until the application has been independently reviewed for your intended use.</div>
+      <section id="clients-panel" class="panel client-panel hidden">
+        <div class="panel-head"><h2>Client workspace</h2><span>Workspace records</span></div>
+        <div class="panel-body">
+          <form id="client-form" class="client-form">
+            <input id="client-name" maxlength="120" required placeholder="Client name" aria-label="Client name">
+            <input id="client-company" maxlength="120" placeholder="Company" aria-label="Company">
+            <input id="client-email" type="email" maxlength="254" placeholder="Reporting contact email" aria-label="Client email">
+            <button class="btn primary" type="submit">Add client</button>
+          </form>
+          <div id="client-list" class="client-list"><p class="hint">Client records load after signing in to a server workspace.</p></div>
+        </div>
+      </section>
+      <div class="privacy-note"><strong>Deployment modes:</strong> On GitHub Pages, ReportForge runs in browser-local mode. When hosted with the included Flask server, it uses workspace accounts, server-side report/client storage, role permissions, and audit history. Direct analytics APIs, scheduled delivery, and external email integrations are not connected yet. Do not upload regulated or confidential client data until your own server, HTTPS, backups, and privacy controls have been reviewed.</div>
+      </div>
     </main>
   </div>
 </div>
