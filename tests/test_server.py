@@ -520,7 +520,7 @@ def test_unpublishing_report_revokes_existing_client_links(client):
         headers=headers(client),
     )
     assert updated.status_code == 200
-    assert client.get(f"/api/public/reports/{token}").status_code == 404
+    assert client.get("/api/public/reports", headers={"X-Report-Share-Token": token}).status_code == 404
     shares = client.get("/api/reports/revoke-on-draft/shares").get_json()["shares"]
     assert shares[0]["active"] is False
     assert shares[0]["revokedAt"] is not None
