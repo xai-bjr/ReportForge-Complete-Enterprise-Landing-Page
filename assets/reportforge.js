@@ -204,6 +204,8 @@
     let csrfToken = "";
     let currentUser = null;
     let clients = [];
+    let workspaces = [];
+    let members = [];
     let savedReportIds = new Set();
     let dirty = false;
 
@@ -216,7 +218,9 @@
       byId("auth-gate").classList.remove("hidden");
       byId("workspace-content").classList.add("hidden");
       byId("workspace-user").classList.add("hidden");
+      byId("workspace-switcher").classList.add("hidden");
       byId("sign-out").classList.add("hidden");
+      byId("team-panel").classList.add("hidden");
       byId("auth-message").textContent = message || "";
     }
 
@@ -229,6 +233,8 @@
       byId("workspace-user").textContent = apiMode
         ? currentUser.fullName + " · " + currentUser.role + " · " + currentUser.workspaceName
         : "Browser-local mode";
+      byId("workspace-switcher").classList.toggle("hidden", !apiMode || workspaces.length < 2);
+      byId("team-panel").classList.toggle("hidden", !apiMode || currentUser.role !== "admin");
       byId("clients-panel").classList.toggle("hidden", !apiMode);
     }
 
@@ -456,19 +462,69 @@
       }).join("");
     }
 
+    function renderWorkspaces() {
+      const picker = byId("workspace-switcher");
+      picker.innerHTML = workspaces.map(function (workspace) {
+        return '<option value="' + escapeHtml(workspace.id) + '">' + escapeHtml(workspace.name + " · " + workspace.role) + "</option>";
+      }).join("");
+      const selected = workspaces.find(function (workspace) { return workspace.active; });
+      picker.value = selected ? selected.id : currentUser.workspaceId;
+    }
+
+    function renderMembers() {
+      const list = byId("team-list");
+      if (currentUser.role !== "admin") {
+        list.innerHTML = "";
+        byId("team-panel").classList.add("hidden");
+        return;
+      }
+      if (!members.length) {
+        list.innerHTML = '<p class="hint">No other workspace members yet.</p>';
+        return;
+      }
+      list.innerHTML = members.map(function (member) {
+        return '<div class="team-row" data-member-row="' + escapeHtml(member.id) + '">' +
+          '<div><strong>' + escapeHtml(member.fullName) + '</strong><small>' + escapeHtml(member.email) + '</small></div>' +
+          '<select data-member-role aria-label="Role for ' + escapeHtml(member.email) + '">' +
+          '<option value="viewer"' + (member.role === "viewer" ? " selected" : "") + '>Viewer</option>' +
+          '<option value="editor"' + (member.role === "editor" ? " selected" : "") + '>Editor</option>' +
+          '<option value="admin"' + (member.role === "admin" ? " selected" : "") + '>Administrator</option>' +
+          '</select><button class="btn" type="button" data-update-member>Update</button>' +
+          '<button class="btn danger ghost" type="button" data-remove-member>Remove</button></div>';
+      }).join("");
+    }
+
+    async function refreshMembers() {
+      if (!apiMode || currentUser.role !== "admin") return;
+      const result = await apiRequest("/api/workspace/members", "GET");
+      members = result.members || [];
+      renderMembers();
+    }
+
     async function loadRemoteWorkspace() {
-      const [reportData, clientData] = await Promise.all([
+      const [reportData, clientData, workspaceData] = await Promise.all([
         apiRequest("/api/reports", "GET"),
-        apiRequest("/api/clients", "GET")
+        apiRequest("/api/clients", "GET"),
+        apiRequest("/api/workspaces", "GET")
       ]);
       reports = reportData.reports.map(normaliseReport);
       savedReportIds = new Set(reports.map(function (report) { return report.id; }));
       clients = clientData.clients || [];
+      workspaces = workspaceData.workspaces || [];
       active = reports[0] || createReport();
       dirty = false;
       renderClients();
+      renderWorkspaces();
+      if (currentUser.role === "admin") {
+        await refreshMembers();
+      } else {
+        members = [];
+        renderMembers();
+      }
+      showWorkspace();
       renderForm();
       renderPreview();
+      setReadOnly();
       setStatus("Connected to " + currentUser.workspaceName + " · " + reports.length + " report(s)", "success");
     }
 
