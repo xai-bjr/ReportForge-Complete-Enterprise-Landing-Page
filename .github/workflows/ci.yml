@@ -28,7 +28,7 @@ jobs:
           cache: pip
 
       - name: Install server and test dependencies
-        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+        run: python -m pip install --upgrade pip && pip install -r requirements-dev.txt
 
       - name: Check editor JavaScript syntax
         run: node --check assets/reportforge.js
