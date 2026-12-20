@@ -71,3 +71,16 @@ test("backend routes cover core workspace administration", () => {
     assert.ok(server.includes(route), "Missing backend route: " + route);
   }
 });
+
+
+test("client report sharing interface and public report viewer are included", () => {
+  const appIds = new Set(Array.from(appHtml.matchAll(/\bid=["']([^"']+)["']/g), match => match[1]));
+  for (const id of ["share-report-open", "share-panel", "share-form", "share-expiry", "share-url", "share-list", "copy-share-url"]) {
+    assert.ok(appIds.has(id), "Missing report-share control: " + id);
+  }
+  const sharedPage = fs.readFileSync(path.join(root, "shared-report.html"), "utf8");
+  const sharedScript = fs.readFileSync(path.join(root, "assets", "shared-report.js"), "utf8");
+  assert.match(sharedPage, /assets\/shared-report\.js/);
+  assert.match(sharedScript, /api\/public\/reports/);
+  assert.match(sharedScript, /textContent/);
+});
