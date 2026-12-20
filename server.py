@@ -461,6 +461,39 @@ def create_app(test_config: dict | None = None) -> Flask:
         session.clear()
         return jsonify(ok=True)
 
+    @app.get("/api/workspaces")
+    @require_auth
+    def list_workspaces():
+        rows = get_db().execute(
+            """SELECT w.id,w.name,m.role
+               FROM workspace_members m JOIN workspaces w ON w.id=m.workspace_id
+               WHERE m.user_id=? ORDER BY w.created_at,w.name""",
+            (g.user["id"],),
+        ).fetchall()
+        return jsonify(workspaces=[{
+            "id": row["id"], "name": row["name"], "role": row["role"],
+            "active": row["id"] == g.workspace_id,
+        } for row in rows])
+
+    @app.post("/api/workspaces/activate")
+    @require_auth
+    @require_csrf
+    def activate_workspace():
+        try:
+            workspace_id = clean_text(json_body().get("workspaceId"), 80, "Workspace ID", required=True)
+            membership = get_db().execute(
+                "SELECT role FROM workspace_members WHERE user_id=? AND workspace_id=?",
+                (g.user["id"], workspace_id),
+            ).fetchone()
+            if not membership:
+                return jsonify(error="You are not a member of that workspace."), 403
+            audit("workspace.switched", "workspace", workspace_id)
+            get_db().commit()
+            session["workspace_id"] = workspace_id
+            return jsonify(ok=True)
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+
     @app.get("/api/clients")
     @require_auth
     def list_clients():
