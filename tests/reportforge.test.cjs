@@ -75,6 +75,16 @@ test("report normalisation supplies safe defaults and trims oversized input", ()
   assert.ok(report.id);
 });
 
+test("CSV export neutralises spreadsheet formula prefixes", () => {
+  const csv = rf.metricsToCSV([
+    { label: "=HYPERLINK(\"https://example.com\")", value: "+1", change: "-3%", notes: "@SUM(A1:A2)" }
+  ]);
+  assert.match(csv, /"'=HYPERLINK/);
+  assert.match(csv, /"'+1"/);
+  assert.match(csv, /"'-3%"/);
+  assert.match(csv, /"'@SUM/);
+});
+
 test("HTML escaping prevents markup from being interpreted", () => {
   assert.equal(rf.escapeHtml('<script>"x" & \'y\'</script>'), "&lt;script&gt;&quot;x&quot; &amp; &#39;y&#39;&lt;/script&gt;");
 });
