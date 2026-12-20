@@ -161,7 +161,8 @@
 
   function csvCell(value) {
     const text = String(value == null ? "" : value);
-    return '"' + text.replace(/"/g, '""') + '"';
+    const safeText = /^[\\t\\r ]*[=+\\-@]/.test(text) ? "'" + text : text;
+    return '"' + safeText.replace(/"/g, '""') + '"';
   }
 
   function metricsToCSV(metrics) {
@@ -181,7 +182,7 @@
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    root.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
   function boot() {
@@ -235,6 +236,7 @@
         root.localStorage.setItem(STORAGE_KEY, JSON.stringify(reports));
         root.localStorage.setItem(STORAGE_KEY + ".active", active.id);
         storageAvailable = true;
+        dirty = false;
         setStatus("Saved in this browser · " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), "success");
         renderSavedReports();
       } catch (error) {
@@ -304,7 +306,9 @@
       byId("preview-generated-at").textContent = "Prepared " + new Date().toLocaleDateString();
     }
 
+    let dirty = false;
     function refreshPreview() {
+      dirty = true;
       renderPreview();
       setStatus("Unsaved changes", "warning");
     }
@@ -414,9 +418,11 @@
     });
 
     reportSelect.addEventListener("change", function () {
+      const nextId = reportSelect.value;
       const current = reports.findIndex(function (report) { return report.id === active.id; });
       if (current >= 0) reports[current] = active;
-      loadReport(reportSelect.value);
+      persist();
+      loadReport(nextId);
     });
 
     byId("sample-report").addEventListener("click", function () {
@@ -524,6 +530,11 @@
     loadStorage();
     renderForm();
     renderPreview();
+    root.addEventListener("beforeunload", function (event) {
+      if (!dirty) return;
+      event.preventDefault();
+      event.returnValue = "";
+    });
     if (storageAvailable) setStatus("Local workspace ready · save drafts in this browser", "info");
   }
 
