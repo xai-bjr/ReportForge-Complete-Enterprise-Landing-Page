@@ -467,6 +467,7 @@
         getActive().metrics = getActive().metrics.concat(metrics);
         renderMetrics();
         renderPreview();
+        dirty = true;
         setStatus("Imported " + metrics.length + " metric(s). Save to keep the changes.", "success");
       } catch (error) {
         setStatus(error.message, "error");
@@ -503,6 +504,13 @@
         if (!Array.isArray(incoming) || !incoming.length) throw new Error("Backup must contain a non-empty reports array.");
         if (incoming.length > MAX_REPORTS) throw new Error("Backup contains more than " + MAX_REPORTS + " reports.");
         const imported = incoming.map(normaliseReport);
+        const usedIds = new Set(reports.map(function (report) { return report.id; }));
+        imported.forEach(function (report) {
+          if (usedIds.has(report.id)) report.id = makeId();
+          usedIds.add(report.id);
+        });
+        const currentIndex = reports.findIndex(function (report) { return report.id === getActive().id; });
+        if (currentIndex >= 0) reports[currentIndex] = active;
         if (!root.confirm("Import " + imported.length + " report(s)? They will be added to your existing local reports.")) return;
         reports = imported.concat(reports).slice(0, MAX_REPORTS);
         active = imported[0];
