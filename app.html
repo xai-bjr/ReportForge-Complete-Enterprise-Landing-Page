@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a1717">
+  <meta name="description" content="ReportForge Studio is a local-first browser report editor by TechValorPK. Create reports from entered data or CSV files, save drafts locally, and print reports to PDF.">
+  <title>ReportForge Studio — Local Reporting Workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{color-scheme:dark;--bg:#071111;--panel:#0d1b1b;--panel2:#102222;--line:#203a39;--text:#e8f4f1;--muted:#8ea9a4;--teal:#30c8b4;--teal2:#168d80;--gold:#e9b85c;--danger:#ef7777;--shadow:0 18px 50px rgba(0,0,0,.24);font-family:"DM Sans",system-ui,sans-serif}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 20% -10%,rgba(48,200,180,.12),transparent 35%),var(--bg);color:var(--text);min-height:100vh}button,input,textarea,select{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}
+    .app-shell{min-height:100vh;display:grid;grid-template-columns:244px minmax(0,1fr)}.sidebar{position:sticky;top:0;height:100vh;padding:26px 18px;border-right:1px solid var(--line);background:rgba(8,20,20,.92);display:flex;flex-direction:column;gap:28px}
+    .brand{display:flex;align-items:center;gap:12px;padding:0 8px}.brand-mark{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(145deg,#42e0c8,#147c73);font:800 14px Manrope;color:#06201d;box-shadow:0 8px 24px #1a988b44}.brand strong{display:block;font:800 16px Manrope;letter-spacing:-.04em}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:.1em;text-transform:uppercase;margin-top:3px}
+    .side-label{padding:0 10px;color:#6e8d88;font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}.side-nav{display:grid;gap:6px}.side-nav a{padding:11px 12px;border-radius:10px;color:var(--muted);font-size:13px;display:flex;gap:11px;align-items:center}.side-nav a.active,.side-nav a:hover{background:#15302e;color:var(--text)}.side-nav .nav-icon{width:18px;text-align:center;color:var(--teal)}
+    .sidebar-bottom{margin-top:auto;border:1px solid var(--line);background:#0b1918;border-radius:14px;padding:14px}.local-chip{display:inline-flex;align-items:center;gap:7px;color:#8fe2d5;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}.local-chip:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--teal);box-shadow:0 0 0 4px #30c8b41b}.sidebar-bottom p{font-size:11px;color:var(--muted);line-height:1.6;margin:10px 0 0}
+    .main-area{min-width:0}.topbar{height:72px;display:flex;justify-content:space-between;align-items:center;padding:0 32px;border-bottom:1px solid var(--line);background:rgba(7,17,17,.72);position:sticky;top:0;z-index:10;backdrop-filter:blur(16px)}.crumb{font-size:12px;color:var(--muted)}.crumb strong{color:var(--text);font-weight:600}.top-actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+    .btn{border:1px solid var(--line);border-radius:9px;background:#102222;color:var(--text);padding:9px 13px;font-size:12px;font-weight:700;transition:.16s ease}.btn:hover{border-color:#3a7770;transform:translateY(-1px)}.btn.primary{background:var(--teal);border-color:var(--teal);color:#06201d}.btn.primary:hover{background:#5bdfce}.btn.ghost{background:transparent}.btn.danger{color:#ffaaaa}
+    .content{padding:30px 32px 60px;max-width:1660px;margin:auto}.page-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:24px}.eyebrow{font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--teal);font-weight:800}.page-heading h1{font:800 clamp(24px,3vw,34px) Manrope;letter-spacing:-.055em;margin:8px 0 6px}.page-heading p{margin:0;color:var(--muted);font-size:13px;line-height:1.6}.status{font-size:11px;color:#b3cbc6;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:#0b1918}.status--success{color:#8de3cb;border-color:#276d5d}.status--warning{color:#f2d18e;border-color:#69552f}.status--error{color:#ffaaaa;border-color:#704040}
+    .workspace-grid{display:grid;grid-template-columns:minmax(340px,.88fr) minmax(440px,1.12fr);gap:20px;align-items:start}.panel{background:linear-gradient(160deg,rgba(17,39,38,.96),rgba(10,25,25,.98));border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}.panel-head{padding:17px 19px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}.panel-head h2{font:700 14px Manrope;margin:0}.panel-head span{color:var(--muted);font-size:10px}.panel-body{padding:18px}
+    .saved-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:18px}.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}.field{display:grid;gap:6px;min-width:0}.field.full{grid-column:1/-1}.field label{color:#9ab5b0;font-size:10px;text-transform:uppercase;letter-spacing:.1em;font-weight:800}.field input,.field textarea,.field select,.saved-row select{width:100%;border:1px solid #294341;background:#071514;color:var(--text);border-radius:8px;padding:10px 11px;font-size:12px;outline:none;min-width:0}.field textarea{min-height:90px;resize:vertical;line-height:1.55}.field input:focus,.field textarea:focus,.saved-row select:focus{border-color:var(--teal);box-shadow:0 0 0 3px #30c8b41a}
+    .section-divider{display:flex;justify-content:space-between;align-items:center;margin:22px 0 10px;gap:12px}.section-divider strong{font:700 12px Manrope}.section-divider span{font-size:10px;color:var(--muted)}.metric-table-wrap{border:1px solid var(--line);border-radius:10px;overflow:auto}.metric-table{width:100%;min-width:550px;border-collapse:collapse}.metric-table th{text-align:left;padding:9px 7px;background:#0a1918;color:#71918b;font-size:9px;text-transform:uppercase;letter-spacing:.08em}.metric-table td{padding:6px;border-top:1px solid #1b3331}.metric-table input{width:100%;min-width:0;background:#081615;border:1px solid transparent;border-radius:6px;color:var(--text);padding:8px 7px;font-size:11px}.metric-table input:focus{outline:none;border-color:#2b8f83}.icon-button{border:1px solid var(--line);background:#102321;color:var(--muted);border-radius:7px;width:28px;height:28px;font-size:17px;line-height:1}.icon-button:hover{color:var(--text);border-color:#43766f}.icon-button.danger:hover{color:#ffaaaa;border-color:#975050}
+    .editor-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}.hint{font-size:10px;color:#78948f;line-height:1.5;margin:9px 0 0}
+    .preview-panel{position:sticky;top:92px}.preview-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;background:#0b1918;border-bottom:1px solid var(--line)}.preview-bar strong{font:700 11px Manrope}.preview-bar span{color:var(--muted);font-size:10px}.report-sheet{background:#f7faf9;color:#17312d;margin:0;padding:30px 30px 26px;min-height:700px}.report-brand{display:flex;justify-content:space-between;align-items:center;gap:18px;border-bottom:1px solid #dce8e5;padding-bottom:18px}.report-brand b{font:800 13px Manrope;letter-spacing:.02em;color:#0b7168}.report-brand small{font-size:9px;color:#68837e}.report-client{padding:23px 0 18px}.report-client .kicker{color:#168d80;font-size:9px;text-transform:uppercase;letter-spacing:.16em;font-weight:800}.report-client h2{font:800 28px/1.14 Manrope;letter-spacing:-.05em;margin:8px 0;color:#102b27}.report-client p{font-size:11px;color:#718782;margin:0}.report-author{font-size:9px;color:#849791;margin-top:8px}
+    .kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:6px 0 22px}.kpi{border:1px solid #dce8e5;border-radius:9px;padding:11px 10px;background:#fff;min-width:0}.kpi span{display:block;color:#718782;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kpi strong{display:block;font:800 20px Manrope;color:#163a34;margin:7px 0 3px;overflow-wrap:anywhere}.kpi small{font-size:9px;color:#168d80;overflow-wrap:anywhere}.empty-preview{grid-column:1/-1;color:#8aa09a;font-size:10px;padding:12px;border:1px dashed #ccdcda;border-radius:8px}
+    .report-section{margin-top:20px}.report-section h3{font:800 10px Manrope;color:#1a4640;text-transform:uppercase;letter-spacing:.1em;padding-bottom:8px;border-bottom:1px solid #dce8e5;margin:0 0 10px}.report-section p{white-space:pre-wrap;color:#4d6963;font-size:10px;line-height:1.7;margin:0}.chart-list{display:grid;gap:9px}.chart-row{display:grid;grid-template-columns:110px minmax(0,1fr) 65px;gap:9px;align-items:center;font-size:9px;color:#57736d}.chart-row>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chart-row b{text-align:right;color:#23443e;font-size:9px}.chart-track{height:8px;border-radius:20px;background:#e3efec;overflow:hidden}.chart-track i{height:100%;display:block;border-radius:20px;background:linear-gradient(90deg,#1fa897,#80d7c9)}
+    .report-table{width:100%;border-collapse:collapse;font-size:9px}.report-table th{text-align:left;color:#718782;background:#edf4f2;padding:8px 7px;font-size:8px;text-transform:uppercase;letter-spacing:.06em}.report-table td{padding:8px 7px;border-bottom:1px solid #e0eae7;color:#49645e;vertical-align:top;overflow-wrap:anywhere}.report-footer{border-top:1px solid #dce8e5;margin-top:26px;padding-top:12px;display:flex;justify-content:space-between;color:#91a39e;font-size:8px}
+    .privacy-note{margin-top:20px;padding:13px 15px;border:1px solid #5e4b28;border-radius:10px;background:#241e12;color:#d8c18d;font-size:10px;line-height:1.6}.privacy-note strong{color:#f2d18e}
+    .hidden{display:none!important}
+    @media(max-width:1180px){.app-shell{grid-template-columns:204px minmax(0,1fr)}.content{padding:24px 22px 50px}.topbar{padding:0 22px}.workspace-grid{grid-template-columns:1fr}.preview-panel{position:static}.report-sheet{min-height:unset}}
+    @media(max-width:720px){.app-shell{display:block}.sidebar{position:relative;height:auto;padding:12px 15px;border-right:0;border-bottom:1px solid var(--line);gap:10px}.brand{padding:0}.side-label,.side-nav,.sidebar-bottom{display:none}.topbar{height:auto;min-height:60px;padding:10px 15px;align-items:flex-start;gap:10px;flex-direction:column}.top-actions{width:100%}.btn{padding:8px 10px}.content{padding:22px 13px 40px}.page-heading{align-items:flex-start;flex-direction:column}.field-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.report-sheet{padding:22px 16px}.kpi-grid{grid-template-columns:repeat(2,1fr)}.report-client h2{font-size:24px}.panel-body{padding:13px}.chart-row{grid-template-columns:82px minmax(0,1fr) 54px}}
+    @media print{ @page{size:A4;margin:14mm}html,body{background:#fff!important;color:#111!important}.sidebar,.topbar,.page-heading,.editor-panel,.preview-bar,.privacy-note{display:none!important}.app-shell{display:block!important}.main-area,.content,.workspace-grid,.preview-panel,.panel{display:block!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important;position:static!important;background:#fff!important;max-width:none!important}.report-sheet{display:block!important;margin:0!important;padding:0!important;min-height:0!important;background:#fff!important;color:#111!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.report-client h2{font-size:24px}.kpi-grid{grid-template-columns:repeat(4,1fr)}.kpi,.report-section,.chart-row{break-inside:avoid}.report-section{margin-top:15px}.report-footer{margin-top:18px}}
+  </style>
+  <script src="assets/reportforge.js" defer></script>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" aria-label="Workspace navigation">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">RF</span><span><strong>ReportForge</strong><small>Studio by TechValorPK</small></span>
+    </a>
+    <div class="side-label">Workspace</div>
+    <nav class="side-nav">
+      <a class="active" href="#editor"><span class="nav-icon">▦</span>Report builder</a>
+      <a href="#report-preview"><span class="nav-icon">▤</span>Live preview</a>
+      <a href="#data-tools"><span class="nav-icon">⇧</span>Import & export</a>
+    </nav>
+    <div class="sidebar-bottom"><span class="local-chip">Local workspace</span><p>Your drafts stay in this browser until you export them. No account or remote database is connected.</p></div>
+  </aside>
+
+  <div class="main-area">
+    <header class="topbar">
+      <div class="crumb">Projects <span aria-hidden="true">/</span> <strong>Report builder</strong></div>
+      <div class="top-actions">
+        <span id="save-status" class="status" role="status" aria-live="polite">Starting workspace…</span>
+        <button id="new-report" class="btn ghost" type="button">+ New report</button>
+        <button id="save-report" class="btn primary" type="button">Save draft</button>
+        <button id="print-report" class="btn" type="button">Print / PDF</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-heading">
+        <div><div class="eyebrow">Reporting workspace · Browser MVP</div><h1>Turn your data into a clear report.</h1><p>Enter performance metrics, import a CSV, and prepare a client-ready report preview.</p></div>
+        <button id="sample-report" class="btn" type="button">Load sample report</button>
+      </div>
+
+      <div class="workspace-grid">
+        <section class="panel editor-panel" id="editor-panel">
+          <div class="panel-head"><h2>Report details</h2><span>Editor</span></div>
+          <div class="panel-body">
+            <div class="saved-row">
+              <select id="saved-reports" aria-label="Saved reports"></select>
+              <button id="duplicate-report" class="btn" type="button" title="Duplicate current report">Duplicate</button>
+            </div>
+            <form id="editor" autocomplete="off">
+              <div class="field-grid">
+                <div class="field full"><label for="field-title">Report title</label><input id="field-title" data-field="title" maxlength="120" placeholder="Monthly Performance Report"></div>
+                <div class="field"><label for="field-client">Client / organisation</label><input id="field-client" data-field="client" maxlength="120" placeholder="Client name"></div>
+                <div class="field"><label for="field-brand">Your brand</label><input id="field-brand" data-field="brand" maxlength="120" placeholder="Agency or team name"></div>
+                <div class="field"><label for="field-period">Reporting period</label><input id="field-period" data-field="period" maxlength="80" placeholder="November 2026"></div>
+                <div class="field"><label for="field-preparedBy">Prepared by</label><input id="field-preparedBy" data-field="preparedBy" maxlength="120" placeholder="Your name or team"></div>
+              </div>
+
+              <div class="section-divider"><strong>Performance metrics</strong><span id="metric-count">0 / 500 metrics</span></div>
+              <div class="metric-table-wrap">
+                <table class="metric-table">
+                  <thead><tr><th>Metric</th><th>Value</th><th>Change</th><th>Notes</th><th></th></tr></thead>
+                  <tbody id="metric-rows"></tbody>
+                </table>
+              </div>
+              <div class="editor-actions">
+                <button id="add-metric" class="btn" type="button">+ Add metric</button>
+                <button id="import-csv" class="btn" type="button">Import CSV</button>
+                <button id="clear-metrics" class="btn ghost" type="button">Clear metrics</button>
+              </div>
+              <p class="hint">CSV headers must include metric (or label) and value. Optional columns: change and notes. Maximum CSV size: 2 MB.</p>
+
+              <div class="section-divider"><strong>Report narrative</strong><span>Review before sharing</span></div>
+              <div class="field-grid">
+                <div class="field full"><label for="field-summary">Executive summary</label><textarea id="field-summary" data-field="summary" maxlength="4000" placeholder="Summarise the reporting period, context, and key results…"></textarea><div><button id="draft-insight" class="btn" type="button">Draft note from metric changes</button></div></div>
+                <div class="field full"><label for="field-recommendations">Recommendations / next steps</label><textarea id="field-recommendations" data-field="recommendations" maxlength="4000" placeholder="Add actions, owners, or questions for the next period…"></textarea></div>
+              </div>
+              <div class="editor-actions" id="data-tools">
+                <button id="export-csv" class="btn" type="button">Export metrics CSV</button>
+                <button id="export-backup" class="btn" type="button">Export JSON backup</button>
+                <button id="import-backup" class="btn" type="button">Import JSON backup</button>
+                <button id="delete-report" class="btn danger ghost" type="button">Delete report</button>
+              </div>
+              <p class="hint">Drafts are stored in this browser profile only. Export JSON backups regularly, especially before clearing browser data or changing devices.</p>
+              <input id="csv-file" class="hidden" type="file" accept=".csv,text/csv">
+              <input id="backup-file" class="hidden" type="file" accept=".json,application/json">
+            </form>
+          </div>
+        </section>
+
+        <section class="panel preview-panel" aria-label="Report preview">
+          <div class="preview-bar"><strong>Live report preview</strong><span id="preview-generated-at">Preview updates as you type</span></div>
+          <article class="report-sheet" id="report-preview">
+            <div class="report-brand"><b id="preview-brand">Your Agency</b><small>PERFORMANCE REPORT</small></div>
+            <div class="report-client">
+              <div class="kicker">Prepared for</div>
+              <h2 id="preview-client">Client name</h2>
+              <p id="preview-title">Monthly Performance Report · Reporting period</p>
+              <div class="report-author" id="preview-author">Prepared for review</div>
+            </div>
+            <div id="preview-kpis" class="kpi-grid"><div class="empty-preview">Add metrics to build the KPI summary.</div></div>
+            <section class="report-section"><h3>Executive summary</h3><p id="preview-summary">Your executive summary will appear here after you add it in the editor.</p></section>
+            <section class="report-section"><h3>Metric overview</h3><div id="preview-chart" class="chart-list"><p class="empty-preview">Numeric values will appear in this chart.</p></div></section>
+            <section class="report-section"><h3>Detailed metrics</h3><table class="report-table"><thead><tr><th>Metric</th><th>Value</th><th>Change</th><th>Notes</th></tr></thead><tbody id="preview-table-body"><tr><td colspan="4">No metrics have been added yet.</td></tr></tbody></table></section>
+            <section class="report-section"><h3>Recommendations & next steps</h3><p id="preview-recommendations">Add next steps or recommendations in the editor.</p></section>
+            <div class="report-footer"><span>Prepared with ReportForge Studio</span><span id="preview-period">Reporting period</span></div>
+          </article>
+        </section>
+      </div>
+
+      <div class="privacy-note"><strong>Prototype boundary:</strong> ReportForge Studio is a browser-based local MVP. It does not connect to Google Analytics, Meta, TikTok, YouTube, email providers, or any external reporting API. It has no user accounts, cloud sync, team sharing, scheduled delivery, or server-side storage. Use synthetic or non-sensitive data until the application has been independently reviewed for your intended use.</div>
+    </main>
+  </div>
+</div>
+</body>
+</html>
