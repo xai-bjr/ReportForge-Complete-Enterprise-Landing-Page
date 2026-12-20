@@ -40,7 +40,7 @@ Requires Python 3.10+.
 py -3 -m venv .venv
 .\\.venv\\Scripts\\Activate.ps1
 python -m pip install --upgrade pip
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 $env:REPORTFORGE_ENV = "development"
 $env:REPORTFORGE_DATABASE = "$PWD\\instance\\reportforge.sqlite3"
 $env:REPORTFORGE_SECRET_KEY = (py -c "import secrets; print(secrets.token_urlsafe(48))")
@@ -53,7 +53,7 @@ py server.py
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 export REPORTFORGE_ENV=development
 export REPORTFORGE_DATABASE="$PWD/instance/reportforge.sqlite3"
 export REPORTFORGE_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
@@ -141,9 +141,10 @@ This is a more complete development build, not a production-certified commercial
 
 ## Tests
 
-The repository uses Node's built-in test runner and pytest.
+The repository uses Node's built-in test runner and pytest. The runtime requirements are separated from development/test requirements.
 
 ~~~bash
+pip install -r requirements-dev.txt
 node --check assets/reportforge.js
 node --test
 pytest -q
