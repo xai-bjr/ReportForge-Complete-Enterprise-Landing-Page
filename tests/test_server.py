@@ -303,3 +303,42 @@ def test_backup_restore_rejects_report_with_missing_client_without_partial_write
     assert response.status_code == 400
     assert client.get("/api/reports").get_json()["reports"] == []
     assert client.get("/api/clients").get_json()["clients"] == []
+
+
+def test_published_report_status_and_audit_permissions(client):
+    assert register(client).status_code == 201
+    created = client.post(
+        "/api/reports",
+        json={"id": "published-report", "title": "Published Report", "status": "published", "metrics": []},
+        headers=headers(client),
+    )
+    assert created.status_code == 201
+    report = created.get_json()["report"]
+    assert report["status"] == "published"
+    assert report["publishedAt"] is not None
+    events = client.get("/api/audit")
+    assert events.status_code == 200
+    assert any(item["action"] == "report.created" for item in events.get_json()["events"])
+
+
+def test_viewer_cannot_read_audit_history(app):
+    owner = app.test_client()
+    viewer = app.test_client()
+    assert register(owner).status_code == 201
+    assert register(viewer, "audit-viewer@example.com", "Audit Viewer").status_code == 201
+    assert owner.post(
+        "/api/workspace/members",
+        json={"email": "audit-viewer@example.com", "role": "viewer"},
+        headers=headers(owner),
+    ).status_code == 201
+    owner_workspace_id = owner.get("/api/session").get_json()["user"]["workspaceId"]
+    with viewer.session_transaction() as sess:
+        sess["workspace_id"] = owner_workspace_id
+    assert viewer.get("/api/audit").status_code == 403
+
+
+def test_security_headers_are_sent(client):
+    response = client.get("/health")
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert "Content-Security-Policy" in response.headers
+    assert response.headers["X-Frame-Options"] == "DENY"
