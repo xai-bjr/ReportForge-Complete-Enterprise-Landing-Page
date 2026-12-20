@@ -222,3 +222,31 @@ def test_health_endpoint(client):
     response = client.get("/health")
     assert response.status_code == 200
     assert response.get_json()["status"] == "ok"
+
+
+def test_user_can_switch_to_a_workspace_they_were_added_to(app):
+    owner = app.test_client()
+    member = app.test_client()
+    assert register(owner).status_code == 201
+    assert register(member, "joined@example.com", "Joined Member").status_code == 201
+
+    owner_client = owner.post("/api/clients", json={"name": "Owner Workspace Client"}, headers=headers(owner))
+    owner_client_id = owner_client.get_json()["client"]["id"]
+    added = owner.post(
+        "/api/workspace/members",
+        json={"email": "joined@example.com", "role": "editor"},
+        headers=headers(owner),
+    )
+    assert added.status_code == 201
+
+    available = member.get("/api/workspaces").get_json()["workspaces"]
+    owner_workspace = next(workspace for workspace in available if workspace["name"] == "Studio Workspace")
+    switched = member.post(
+        "/api/workspaces/activate",
+        json={"workspaceId": owner_workspace["id"]},
+        headers=headers(member),
+    )
+    assert switched.status_code == 200
+    assert member.get("/api/session").get_json()["user"]["workspaceId"] == owner_workspace["id"]
+    clients = member.get("/api/clients").get_json()["clients"]
+    assert any(item["id"] == owner_client_id for item in clients)
