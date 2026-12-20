@@ -80,7 +80,7 @@ test("CSV export neutralises spreadsheet formula prefixes", () => {
     { label: "=HYPERLINK(\"https://example.com\")", value: "+1", change: "-3%", notes: "@SUM(A1:A2)" }
   ]);
   assert.match(csv, /"'=HYPERLINK/);
-  assert.match(csv, /"'+1"/);
+  assert.match(csv, /"'\+1"/);
   assert.match(csv, /"'-3%"/);
   assert.match(csv, /"'@SUM/);
 });
