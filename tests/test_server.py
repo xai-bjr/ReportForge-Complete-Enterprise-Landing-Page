@@ -391,3 +391,26 @@ def test_editor_can_archive_client_and_admin_can_delete_client(client):
     deleted = client.delete(f"/api/clients/{client_id}", headers=headers(client))
     assert deleted.status_code == 200
     assert client.get(f"/api/clients/{client_id}").status_code == 404
+
+
+def test_password_change_invalidates_other_sessions_for_same_account(app):
+    owner = app.test_client()
+    second_session = app.test_client()
+    assert register(owner).status_code == 201
+
+    token = csrf(second_session)
+    login = second_session.post(
+        "/api/auth/login",
+        json={"email": "owner@example.com", "password": "correct-horse-battery"},
+        headers={"X-CSRF-Token": token},
+    )
+    assert login.status_code == 200
+    assert second_session.get("/api/session").get_json()["authenticated"] is True
+
+    changed = owner.post(
+        "/api/auth/password",
+        json={"currentPassword": "correct-horse-battery", "newPassword": "new-password-that-is-long-enough"},
+        headers=headers(owner),
+    )
+    assert changed.status_code == 200
+    assert second_session.get("/api/session").get_json()["authenticated"] is False
