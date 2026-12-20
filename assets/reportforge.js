@@ -204,6 +204,7 @@
     let csrfToken = "";
     let currentUser = null;
     let clients = [];
+    let editingClientId = "";
     let workspaces = [];
     let members = [];
     let auditEvents = [];
@@ -217,7 +218,9 @@
 
     function showAuth(message) {
       byId("auth-gate").classList.remove("hidden");
+      byId("password-panel").classList.add("hidden");
       byId("workspace-content").classList.add("hidden");
+      byId("change-password-open").classList.add("hidden");
       byId("workspace-user").classList.add("hidden");
       byId("workspace-switcher").classList.add("hidden");
       byId("sign-out").classList.add("hidden");
@@ -231,6 +234,8 @@
       byId("workspace-content").classList.remove("hidden");
       ["new-report", "save-report", "print-report", "publish-report"].forEach(function (id) { byId(id).classList.remove("hidden"); });
       byId("workspace-user").classList.remove("hidden");
+      byId("change-password-open").classList.toggle("hidden", !apiMode);
+      byId("password-panel").classList.add("hidden");
       byId("sign-out").classList.toggle("hidden", !apiMode);
       byId("workspace-user").textContent = apiMode
         ? currentUser.fullName + " · " + currentUser.role + " · " + currentUser.workspaceName
@@ -463,8 +468,36 @@
         return;
       }
       list.innerHTML = clients.map(function (client) {
-        return '<div class="client-item"><div><strong>' + escapeHtml(client.name) + '</strong><small>' + escapeHtml(client.company || client.email || "Client record") + '</small></div><button class="btn" type="button" data-use-client="' + escapeHtml(client.id) + '">Use</button></div>';
+        const canEdit = currentUser && ["admin", "editor"].includes(currentUser.role);
+        const canDelete = currentUser && currentUser.role === "admin";
+        const statusLabel = client.isActive ? "Active" : "Archived";
+        return '<div class="client-item"><div><strong>' + escapeHtml(client.name) + '</strong><small>' +
+          escapeHtml(client.company || client.email || "Client record") + " · " + statusLabel +
+          '</small></div><div class="client-actions">' +
+          (client.isActive ? '<button class="btn" type="button" data-use-client="' + escapeHtml(client.id) + '">Use</button>' : "") +
+          (canEdit ? '<button class="btn" type="button" data-edit-client="' + escapeHtml(client.id) + '">Edit</button>' : "") +
+          (canEdit ? '<button class="btn" type="button" data-toggle-client="' + escapeHtml(client.id) + '">' + (client.isActive ? "Archive" : "Restore") + '</button>' : "") +
+          (canDelete ? '<button class="btn danger ghost" type="button" data-delete-client="' + escapeHtml(client.id) + '">Delete</button>' : "") +
+          '</div></div>';
       }).join("");
+    }
+
+    function resetClientForm() {
+      editingClientId = "";
+      byId("client-form").reset();
+      byId("create-client").textContent = "Add client";
+      byId("client-cancel-edit").classList.add("hidden");
+    }
+
+    function beginClientEdit(client) {
+      editingClientId = client.id;
+      byId("client-name").value = client.name || "";
+      byId("client-company").value = client.company || "";
+      byId("client-email").value = client.email || "";
+      byId("client-notes").value = client.notes || "";
+      byId("create-client").textContent = "Save changes";
+      byId("client-cancel-edit").classList.remove("hidden");
+      byId("client-name").focus();
     }
 
     function renderWorkspaces() {
@@ -560,11 +593,13 @@
 
     function setReadOnly() {
       const readOnly = apiMode && currentUser && currentUser.role === "viewer";
-      ["new-report", "save-report", "publish-report", "duplicate-report", "delete-report", "add-metric", "import-csv", "clear-metrics", "create-client"]
+      ["new-report", "save-report", "publish-report", "duplicate-report", "delete-report", "add-metric", "import-csv", "import-backup", "clear-metrics", "create-client", "sample-report", "draft-insight"]
         .forEach(function (id) { byId(id).disabled = Boolean(readOnly); });
       byId("client-name").disabled = Boolean(readOnly);
       byId("client-company").disabled = Boolean(readOnly);
       byId("client-email").disabled = Boolean(readOnly);
+      byId("client-notes").disabled = Boolean(readOnly);
+      byId("client-cancel-edit").disabled = Boolean(readOnly);
       byId("field-client").readOnly = Boolean(apiMode);
       byId("field-client").placeholder = apiMode ? "Select a client from the workspace list below" : "Client name";
       byId("client-form").classList.toggle("hidden", Boolean(readOnly));
@@ -654,6 +689,47 @@
       }
     });
 
+    byId("change-password-open").addEventListener("click", function () {
+      byId("password-panel").classList.toggle("hidden");
+      byId("password-message").textContent = "";
+    });
+
+    byId("change-password-close").addEventListener("click", function () {
+      byId("password-panel").classList.add("hidden");
+      byId("password-form").reset();
+    });
+
+    byId("password-form").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const currentPassword = byId("password-current").value;
+      const newPassword = byId("password-new").value;
+      const confirmPassword = byId("password-confirm").value;
+      if (newPassword !== confirmPassword) {
+        byId("password-message").textContent = "The new password and confirmation do not match.";
+        return;
+      }
+      if (newPassword.length < 12) {
+        byId("password-message").textContent = "Use at least 12 characters for the new password.";
+        return;
+      }
+      byId("password-submit").disabled = true;
+      byId("password-message").textContent = "Updating password…";
+      try {
+        await apiRequest("/api/auth/password", "POST", {
+          currentPassword: currentPassword,
+          newPassword: newPassword
+        });
+        byId("password-form").reset();
+        byId("password-message").textContent = "Password updated successfully.";
+        setStatus("Account password updated", "success");
+      } catch (error) {
+        byId("password-message").textContent = error.message;
+        setStatus("Could not update password: " + error.message, "error");
+      } finally {
+        byId("password-submit").disabled = false;
+      }
+    });
+
     byId("sign-out").addEventListener("click", async function () {
       try {
         if (dirty && !await persist()) return;
@@ -674,21 +750,34 @@
       event.preventDefault();
       const name = byId("client-name").value.trim();
       if (!name) return;
+      const payload = {
+        name: name,
+        company: byId("client-company").value.trim(),
+        email: byId("client-email").value.trim(),
+        notes: byId("client-notes").value.trim(),
+        isActive: true
+      };
       try {
-        const result = await apiRequest("/api/clients", "POST", {
-          name: name,
-          company: byId("client-company").value.trim(),
-          email: byId("client-email").value.trim(),
-          notes: ""
-        });
-        clients.push(result.client);
+        if (editingClientId) {
+          const updated = await apiRequest("/api/clients/" + encodeURIComponent(editingClientId), "PUT", payload);
+          const index = clients.findIndex(function (item) { return item.id === editingClientId; });
+          if (index >= 0) clients[index] = updated.client;
+          if (active.clientId === editingClientId) active.client = updated.client.name;
+          setStatus("Client record updated", "success");
+        } else {
+          const created = await apiRequest("/api/clients", "POST", payload);
+          clients.push(created.client);
+          setStatus("Client added to workspace", "success");
+        }
+        resetClientForm();
         renderClients();
-        byId("client-form").reset();
-        setStatus("Client added to workspace", "success");
+        renderPreview();
       } catch (error) {
-        setStatus("Could not add client: " + error.message, "error");
+        setStatus("Could not save client: " + error.message, "error");
       }
     });
+
+    byId("client-cancel-edit").addEventListener("click", resetClientForm);
 
     byId("workspace-switcher").addEventListener("change", async function () {
       const workspaceId = byId("workspace-switcher").value;
@@ -751,16 +840,57 @@
     });
 
 
-    byId("client-list").addEventListener("click", function (event) {
-      const button = event.target.closest("[data-use-client]");
-      if (!button) return;
-      const client = clients.find(function (item) { return item.id === button.getAttribute("data-use-client"); });
+    byId("client-list").addEventListener("click", async function (event) {
+      const useButton = event.target.closest("[data-use-client]");
+      const editButton = event.target.closest("[data-edit-client]");
+      const toggleButton = event.target.closest("[data-toggle-client]");
+      const deleteButton = event.target.closest("[data-delete-client]");
+      const target = useButton || editButton || toggleButton || deleteButton;
+      if (!target) return;
+      const clientId = target.getAttribute("data-use-client") || target.getAttribute("data-edit-client") ||
+        target.getAttribute("data-toggle-client") || target.getAttribute("data-delete-client");
+      const client = clients.find(function (item) { return item.id === clientId; });
       if (!client) return;
-      active.clientId = client.id;
-      active.client = client.name;
-      byId("field-client").value = client.name;
-      refreshPreview();
-      setStatus("Client attached to report · save to confirm", "warning");
+
+      if (useButton) {
+        active.clientId = client.id;
+        active.client = client.name;
+        byId("field-client").value = client.name;
+        refreshPreview();
+        setStatus("Client attached to report · save to confirm", "warning");
+        return;
+      }
+      if (editButton) {
+        beginClientEdit(client);
+        return;
+      }
+      try {
+        if (toggleButton) {
+          const updated = await apiRequest("/api/clients/" + encodeURIComponent(client.id), "PUT", {
+            name: client.name, company: client.company, email: client.email, notes: client.notes,
+            isActive: !client.isActive
+          });
+          const index = clients.findIndex(function (item) { return item.id === client.id; });
+          if (index >= 0) clients[index] = updated.client;
+          renderClients();
+          setStatus(updated.client.isActive ? "Client restored" : "Client archived", "success");
+        } else if (deleteButton) {
+          if (!root.confirm("Permanently delete this client record? Reports linked to it will be kept without a client association.")) return;
+          await apiRequest("/api/clients/" + encodeURIComponent(client.id), "DELETE");
+          clients = clients.filter(function (item) { return item.id !== client.id; });
+          if (active.clientId === client.id) {
+            active.clientId = "";
+            active.client = "";
+            byId("field-client").value = "";
+            refreshPreview();
+          }
+          renderClients();
+          if (editingClientId === client.id) resetClientForm();
+          setStatus("Client record deleted", "success");
+        }
+      } catch (error) {
+        setStatus("Client action failed: " + error.message, "error");
+      }
     });
 
     byId("editor").addEventListener("submit", function (event) { event.preventDefault(); });
