@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#081615">
-  <meta name="description" content="ReportForge Studio by TechValorPK: a local-first browser reporting MVP with CSV import, editable metrics, saved drafts, JSON backups, and print-to-PDF.">
+  <meta name="description" content="ReportForge by TechValorPK: reporting workspace with client records, team roles, server-backed report storage, CSV import, audit history, and PDF export.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="ReportForge Studio — Reporting workspace by TechValorPK">
-  <meta property="og:description" content="Create editable client reports from your own data. Local browser drafts, CSV import, JSON backup, and print-to-PDF.">
+  <meta property="og:description" content="Create client reports, manage workspace members, save reports to a self-hosted server, and export PDFs. Analytics provider integrations are still planned.">
   <meta property="og:url" content="https://xai-bjr.github.io/ReportForge-Complete-Enterprise-Landing-Page/">
-  <title>ReportForge Studio — Reporting workspace by TechValorPK</title>
+  <title>ReportForge — Workspace Reporting by TechValorPK</title>
   <style>
     :root{--bg:#071412;--surface:#0d1d1b;--surface2:#122724;--line:#203b37;--text:#eaf5f1;--muted:#9ab3ac;--teal:#45d5bf;--teal-dark:#0f766e;--gold:#e7bd72;--max:1160px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
     *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:84px}body{margin:0;background:radial-gradient(ellipse at 50% -10%,#1d625330,transparent 42%),var(--bg);color:var(--text);line-height:1.6}a{color:inherit;text-decoration:none}button{font:inherit}.container{width:min(calc(100% - 40px),var(--max));margin:auto}
@@ -39,19 +39,19 @@
   <section class="hero">
     <div class="container hero-grid">
       <div>
-        <span class="eyebrow"><span class="dot"></span> Local-first reporting workspace · MVP</span>
+        <span class="eyebrow"><span class="dot"></span> Reporting workspace · Development build</span>
         <h1>Make your data<br>read like a <span class="gradient">clear story.</span></h1>
-        <p class="hero-copy">ReportForge Studio is a lightweight browser workspace for turning your own metrics into structured client reports. Import a CSV, add context, review the preview, and print or save it as a PDF.</p>
+        <p class="hero-copy">ReportForge combines a browser-based report editor with an optional Flask workspace server. Manage client records, invite existing accounts into workspaces, assign roles, store reports server-side, import CSV metrics, review audit history, and print reports to PDF.</p>
         <div class="hero-actions">
           <a class="button primary" href="app.html">Open ReportForge Studio <span aria-hidden="true">→</span></a>
           <a class="button secondary" href="https://github.com/xai-bjr/ReportForge-Complete-Enterprise-Landing-Page" target="_blank" rel="noopener noreferrer">View source code</a>
         </div>
-        <p class="micro-note">No sign-up required for this local browser MVP. Drafts are stored in your current browser profile.</p>
+        <p class="micro-note">The GitHub Pages preview runs in browser-local mode. For accounts, team access, and server-side storage, deploy the included Flask backend.</p>
       </div>
       <div>
         <div class="workspace-card" aria-label="Illustrative ReportForge preview">
           <div class="window-bar"><i class="window-dot"></i><i class="window-dot"></i><i class="window-dot"></i><span class="window-title">ReportForge Studio · preview</span></div>
-          <div class="preview-top"><div><small>Sample report · illustrative values</small><strong>Monthly performance</strong></div><span class="preview-tag">LOCAL DRAFT</span></div>
+          <div class="preview-top"><div><small>Sample report · illustrative values</small><strong>Monthly performance</strong></div><span class="preview-tag">REPORT PREVIEW</span></div>
           <div class="preview-kpis">
             <div class="preview-kpi"><small>Sessions</small><strong>24.8k</strong><em>+12% sample</em></div>
             <div class="preview-kpi"><small>Leads</small><strong>412</strong><em>−3% sample</em></div>
@@ -60,21 +60,24 @@
           <div class="preview-bars" aria-hidden="true"><i style="height:28%"></i><i style="height:43%"></i><i style="height:38%"></i><i style="height:58%"></i><i style="height:49%"></i><i style="height:77%"></i><i style="height:64%"></i><i style="height:91%"></i></div>
           <div class="preview-caption"><span>Illustrative chart — not a live data connection</span><span>Preview</span></div>
         </div>
-        <div class="status-note"><strong>Honest product status:</strong> this is an early browser MVP, not a deployed SaaS platform. Direct analytics APIs, user accounts, cloud sync, team sharing, and scheduled delivery are not implemented.</div>
+        <div class="status-note"><strong>Honest product status:</strong> this is an early self-hostable reporting product, not a public SaaS service. Workspace accounts, client records, role controls, server-side report persistence, audit history, CSV workflows, and Docker deployment configuration are implemented. External analytics APIs, billing, scheduled delivery, and public hosting are not.</div>
       </div>
     </div>
   </section>
 
   <section class="section" id="features">
     <div class="container">
-      <div class="section-head"><span class="eyebrow">What works today</span><h2>A practical reporting toolkit, without pretending to be a full analytics platform.</h2><p class="section-intro">The Studio focuses on a small set of working, local-first capabilities. You control the source data and review the report before sharing it.</p></div>
+      <div class="section-head"><span class="eyebrow">Implemented workspace capabilities</span><h2>Reporting workflows backed by a self-hostable workspace.</h2><p class="section-intro">ReportForge now includes more than a static editor: accounts, workspace isolation, client management, role-based access, persistent reports, and audit history are available in the Flask backend.</p></div>
       <div class="grid-3">
-        <article class="feature-card"><span class="icon">▤</span><h3>Editable report builder</h3><p>Set the client, brand, reporting period, author, executive summary, and recommended next steps.</p></article>
-        <article class="feature-card"><span class="icon">↥</span><h3>CSV metric import</h3><p>Bring in a CSV with metric and value columns. Optional change and notes columns are supported.</p></article>
-        <article class="feature-card"><span class="icon">▦</span><h3>Live report preview</h3><p>See KPI cards, a simple numeric overview, and a detailed metric table update as you edit.</p></article>
-        <article class="feature-card"><span class="icon">▣</span><h3>Local draft storage</h3><p>Save and manage report drafts in this browser profile. No account or remote database is required.</p></article>
-        <article class="feature-card"><span class="icon">⇩</span><h3>Export and backup</h3><p>Export metric data to CSV or export and restore report collections as JSON backup files.</p></article>
-        <article class="feature-card"><span class="icon">⌑</span><h3>Print to PDF</h3><p>Use your browser's print dialog to print a report or save a PDF. Review page breaks and output first.</p></article>
+        <article class="feature-card"><span class="icon">▤</span><h3>Report workspace</h3><p>Create, edit, duplicate, save, and delete reports with metrics, summaries, recommendations, and publishing status.</p></article>
+        <article class="feature-card"><span class="icon">◉</span><h3>Client records</h3><p>Maintain client names, companies, contact emails, and notes. Attach client records to reports.</p></article>
+        <article class="feature-card"><span class="icon">♙</span><h3>Accounts and workspaces</h3><p>Register accounts, create isolated workspaces, and switch between workspaces where you are a member.</p></article>
+        <article class="feature-card"><span class="icon">⚿</span><h3>Team permissions</h3><p>Administrators can add existing users and assign administrator, editor, or viewer roles.</p></article>
+        <article class="feature-card"><span class="icon">↥</span><h3>CSV data workflows</h3><p>Import metric rows from CSV, export metrics, and prepare report data from your own source files.</p></article>
+        <article class="feature-card"><span class="icon">▦</span><h3>Live report preview</h3><p>Review KPI cards, numeric summaries, metric tables, executive notes, and recommendations before printing.</p></article>
+        <article class="feature-card"><span class="icon">⌑</span><h3>PDF output</h3><p>Use browser print styles and Save as PDF to produce a shareable report document.</p></article>
+        <article class="feature-card"><span class="icon">◷</span><h3>Audit history</h3><p>Review recent report, client, authentication, and team membership events within the workspace.</p></article>
+        <article class="feature-card"><span class="icon">▣</span><h3>Self-hostable backend</h3><p>Deploy the Flask API with Docker Compose and persistent SQLite storage on your own host.</p></article>
       </div>
     </div>
   </section>
@@ -111,12 +114,12 @@
     <div class="container">
       <div class="section-head"><span class="eyebrow">FAQ</span><h2>Know what the current version does—and does not do.</h2></div>
       <div class="faq-list">
-        <article class="faq-item"><h3>Where are my reports stored?</h3><p>Drafts are stored in the local storage of the browser profile you are using. They do not automatically sync to another device or browser. Export JSON backups to keep a separate copy.</p></article>
+        <article class="faq-item"><h3>Where are my reports stored?</h3><p>When self-hosted, the backend stores client and report data in its workspace database. On the GitHub Pages static preview, drafts remain in browser local storage. These modes do not sync automatically.</p></article>
         <article class="faq-item"><h3>Can I import data from analytics platforms?</h3><p>Not directly. The current version supports CSV import only. You must export data from a platform yourself and then import the file.</p></article>
         <article class="faq-item"><h3>Can I create a PDF?</h3><p>Use Print / PDF in the Studio and choose Save as PDF in your browser's print dialog. This is browser printing, not a server-generated or digitally certified PDF.</p></article>
-        <article class="faq-item"><h3>Can a team share one workspace?</h3><p>Not currently. The MVP has no user accounts, permissions, multi-user access, hosted workspace, or collaboration features.</p></article>
+        <article class="faq-item"><h3>Can a team share one workspace?</h3><p>Yes on a self-hosted backend. Workspaces support administrator, editor, and viewer roles, and admins can add users who have already registered. Invitation emails and cloud hosting are not included.</p></article>
         <article class="faq-item"><h3>Does the insight button use AI?</h3><p>No. It drafts a short note from the direction of the change values you enter. It does not call an AI model and cannot establish causes or business outcomes.</p></article>
-        <article class="faq-item"><h3>Can I use sensitive client information?</h3><p>Do not use sensitive or regulated information in this prototype. Browser local storage is not an encrypted client-data vault. Use synthetic or non-sensitive test data.</p></article>
+        <article class="faq-item"><h3>Can I use sensitive client information?</h3><p>Do not use sensitive or regulated information until you have configured HTTPS, host security, database backups, and a privacy review. Browser local storage is not an encrypted client-data vault.</p></article>
       </div>
     </div>
   </section>
