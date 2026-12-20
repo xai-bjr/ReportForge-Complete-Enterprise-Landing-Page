@@ -498,3 +498,29 @@ def test_share_link_expiry_is_enforced(app):
         db.close()
 
     assert owner.get(f"/api/public/reports/{token}").status_code == 410
+
+
+def test_unpublishing_report_revokes_existing_client_links(client):
+    assert register(client).status_code == 201
+    assert client.post(
+        "/api/reports",
+        json={"id": "revoke-on-draft", "title": "Share lifecycle", "status": "published", "metrics": []},
+        headers=headers(client),
+    ).status_code == 201
+    created = client.post(
+        "/api/reports/revoke-on-draft/shares",
+        json={"expiryDays": 30},
+        headers=headers(client),
+    )
+    token = created.get_json()["share"]["token"]
+
+    updated = client.put(
+        "/api/reports/revoke-on-draft",
+        json={"id": "revoke-on-draft", "title": "Share lifecycle", "status": "draft", "metrics": []},
+        headers=headers(client),
+    )
+    assert updated.status_code == 200
+    assert client.get(f"/api/public/reports/{token}").status_code == 404
+    shares = client.get("/api/reports/revoke-on-draft/shares").get_json()["shares"]
+    assert shares[0]["active"] is False
+    assert shares[0]["revokedAt"] is not None
