@@ -23,7 +23,7 @@ ReportForge is an independent reporting product project by **TechValorPK**. The 
 - Report storage with metric persistence, client association, draft/published status, and PDF output.
 - Workspace member listing, adding already-registered users, role changes, and removal.
 - Workspace audit history for account, client, report, member, and share-link actions.
-- Expiring, revocable, read-only client report links. Only published reports can be shared; share tokens are random, stored as SHA-256 hashes, and not returned again in the share list.
+- Expiring, revocable, read-only client report links. Only published reports can be shared; random tokens are stored as SHA-256 hashes, placed in URL fragments rather than request URLs, and sent to the public API in a request header. Links are not returned again in the share list and are revoked when a report is moved back to draft.
 - CSRF token checks for state-changing requests.
 - Login throttling: five failed attempts per email/IP in a 15-minute window.
 - Eight-hour session lifetime, HTTP-only and SameSite cookies; Secure cookies are enforced in production.
