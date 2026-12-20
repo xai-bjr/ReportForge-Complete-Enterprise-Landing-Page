@@ -42,6 +42,9 @@
     @media(max-width:900px){.team-form{grid-template-columns:1fr 1fr}.team-row{grid-template-columns:1fr 1fr}}
     @media(max-width:560px){.team-form,.team-row{grid-template-columns:1fr}}
 
+  
+    .audit-list{display:grid;gap:7px}.audit-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:10px;border:1px solid var(--line);background:#091817;border-radius:8px}.audit-item strong{font-size:11px;display:block}.audit-item small{font-size:9px;color:var(--muted);display:block;margin-top:3px}.audit-time{font-size:9px;color:#87a69e;white-space:nowrap}
+
   </style>
   <script src="assets/reportforge.js" defer></script>
 </head>
@@ -67,6 +70,7 @@
         <span id="save-status" class="status" role="status" aria-live="polite">Starting workspace…</span>
         <button id="new-report" class="btn ghost hidden" type="button">+ New report</button>
         <button id="save-report" class="btn primary hidden" type="button">Save draft</button>
+        <button id="publish-report" class="btn hidden" type="button">Mark published</button>
         <span id="workspace-user" class="status workspace-user hidden"></span>
         <select id="workspace-switcher" class="status hidden" aria-label="Switch workspace"></select>
         <button id="sign-out" class="btn ghost hidden" type="button">Sign out</button>
@@ -144,7 +148,7 @@
         </section>
 
         <section class="panel preview-panel" aria-label="Report preview">
-          <div class="preview-bar"><strong>Live report preview</strong><span id="preview-generated-at">Preview updates as you type</span></div>
+          <div class="preview-bar"><strong>Live report preview <span id="preview-status" class="preview-state">DRAFT</span></strong><span id="preview-generated-at">Preview updates as you type</span></div>
           <article class="report-sheet" id="report-preview">
             <div class="report-brand"><b id="preview-brand">Your Agency</b><small>PERFORMANCE REPORT</small></div>
             <div class="report-client">
@@ -187,6 +191,12 @@
           <div id="team-message" class="hint">Members must register before an administrator can add them to this workspace.</div>
           <div id="team-list" class="team-list"></div>
         </div>
+      </section>
+
+
+      <section id="audit-panel" class="panel client-panel hidden">
+        <div class="panel-head"><h2>Workspace audit history</h2><button id="refresh-audit" class="btn" type="button">Refresh</button></div>
+        <div class="panel-body"><div id="audit-list" class="audit-list"></div></div>
       </section>
 
       <div class="privacy-note"><strong>Deployment modes:</strong> On GitHub Pages, ReportForge runs in browser-local mode. When hosted with the included Flask server, it uses workspace accounts, server-side report/client storage, role permissions, and audit history. Direct analytics APIs, scheduled delivery, and external email integrations are not connected yet. Do not upload regulated or confidential client data until your own server, HTTPS, backups, and privacy controls have been reviewed.</div>
