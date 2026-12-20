@@ -45,7 +45,7 @@ test("print stylesheet and responsive breakpoints are included", () => {
 });
 
 test("product limitations are visible in app and landing copy", () => {
-  assert.match(appHtml, /does not connect to Google Analytics/);
+  assert.match(appHtml, /Direct analytics APIs, scheduled delivery, and external email integrations are not connected yet/);
   assert.match(landingHtml, /Direct connections to third-party platforms have not been implemented/);
   assert.match(landingHtml, /No paid plans are being offered/);
 });
