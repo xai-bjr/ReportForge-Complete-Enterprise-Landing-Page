@@ -41,3 +41,30 @@ jobs:
 
       - name: Build production container
         run: docker build --pull -t reportforge:ci .
+
+      - name: Validate Docker Compose configuration
+        env:
+          REPORTFORGE_SECRET_KEY: ci-only-placeholder-secret-not-for-production
+        run: docker compose config --quiet
+
+      - name: Smoke-test the production container
+        env:
+          REPORTFORGE_SECRET_KEY: ci-only-placeholder-secret-not-for-production
+        run: |
+          docker run -d --name reportforge-ci -p 127.0.0.1:8000:8000 \
+            -e REPORTFORGE_ENV=production \
+            -e REPORTFORGE_SECRET_KEY="$REPORTFORGE_SECRET_KEY" \
+            -e REPORTFORGE_DATABASE=/data/reportforge.sqlite3 \
+            reportforge:ci
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent http://127.0.0.1:8000/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs reportforge-ci
+          exit 1
+
+      - name: Remove smoke-test container
+        if: always()
+        run: docker rm -f reportforge-ci || true
