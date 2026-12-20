@@ -855,8 +855,9 @@ def create_app(test_config: dict | None = None) -> Flask:
         db.commit()
         return jsonify(ok=True)
 
-    @app.get("/api/public/reports/<token>")
-    def get_public_report(token: str):
+    @app.get("/api/public/reports")
+    def get_public_report():
+        token = request.headers.get("X-Report-Share-Token", "")
         if not token or len(token) > 160:
             return jsonify(error="Report link is invalid or no longer available."), 404
         token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
