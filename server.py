@@ -375,6 +375,10 @@ def create_app(test_config: dict | None = None) -> Flask:
     def app_page():
         return send_from_directory(".", "app.html")
 
+    @app.get("/shared-report.html")
+    def shared_report_page():
+        return send_from_directory(".", "shared-report.html")
+
     @app.get("/health")
     def health():
         get_db().execute("SELECT 1").fetchone()
