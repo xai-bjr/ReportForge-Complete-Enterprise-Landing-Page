@@ -49,3 +49,25 @@ test("product limitations are visible in app and landing copy", () => {
   assert.match(landingHtml, /Direct connections to third-party platforms have not been implemented/);
   assert.match(landingHtml, /No paid plans are being offered/);
 });
+
+
+test("workspace administration controls and account password form are present", () => {
+  const ids = new Set(Array.from(appHtml.matchAll(/\bid=["']([^"']+)["']/g), match => match[1]));
+  for (const id of [
+    "change-password-open", "password-form", "password-current", "password-new",
+    "password-confirm", "client-notes", "client-cancel-edit", "team-form",
+    "workspace-switcher", "audit-panel", "publish-report"
+  ]) {
+    assert.ok(ids.has(id), "Missing workspace control: " + id);
+  }
+});
+
+test("backend routes cover core workspace administration", () => {
+  const server = fs.readFileSync(path.join(root, "server.py"), "utf8");
+  for (const route of [
+    '/api/auth/password', '/api/clients/<client_id>', '/api/workspaces/activate',
+    '/api/workspace/members', '/api/audit', '/api/backup', '/api/backup/restore'
+  ]) {
+    assert.ok(server.includes(route), "Missing backend route: " + route);
+  }
+});
