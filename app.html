@@ -60,11 +60,11 @@
       <div class="crumb">Projects <span aria-hidden="true">/</span> <strong>Report builder</strong></div>
       <div class="top-actions">
         <span id="save-status" class="status" role="status" aria-live="polite">Starting workspace…</span>
-        <button id="new-report" class="btn ghost" type="button">+ New report</button>
-        <button id="save-report" class="btn primary" type="button">Save draft</button>
+        <button id="new-report" class="btn ghost hidden" type="button">+ New report</button>
+        <button id="save-report" class="btn primary hidden" type="button">Save draft</button>
         <span id="workspace-user" class="status workspace-user hidden"></span>
         <button id="sign-out" class="btn ghost hidden" type="button">Sign out</button>
-        <button id="print-report" class="btn" type="button">Print / PDF</button>
+        <button id="print-report" class="btn hidden" type="button">Print / PDF</button>
       </div>
     </header>
 
@@ -164,7 +164,7 @@
             <input id="client-name" maxlength="120" required placeholder="Client name" aria-label="Client name">
             <input id="client-company" maxlength="120" placeholder="Company" aria-label="Company">
             <input id="client-email" type="email" maxlength="254" placeholder="Reporting contact email" aria-label="Client email">
-            <button class="btn primary" type="submit">Add client</button>
+            <button id="create-client" class="btn primary" type="submit">Add client</button>
           </form>
           <div id="client-list" class="client-list"><p class="hint">Client records load after signing in to a server workspace.</p></div>
         </div>
