@@ -1,6 +1,10 @@
 # ReportForge — Workspace Reporting Platform
 
+[![Checks](https://github.com/xai-bjr/ReportForge-Complete-Enterprise-Landing-Page/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xai-bjr/ReportForge-Complete-Enterprise-Landing-Page/actions/workflows/ci.yml) · [Static preview](https://xai-bjr.github.io/ReportForge-Complete-Enterprise-Landing-Page/) · [Browser editor](https://xai-bjr.github.io/ReportForge-Complete-Enterprise-Landing-Page/app.html) · [MIT License](LICENSE)
+
 ReportForge is an independent reporting product project by **TechValorPK**. The repository contains a browser report editor, client-facing read-only report page, and a Flask workspace backend. The backend adds persistent accounts, workspace-level data isolation, client records, report storage, role permissions, and audit history.
+
+**Preview limitation:** the GitHub Pages links serve the static browser preview. They do not host the Flask workspace backend. Follow the local/Docker setup below to evaluate backend accounts, workspace isolation and persistent report storage.
 
 ## Implemented capabilities
 
